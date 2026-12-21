@@ -325,9 +325,27 @@ pub fn ini_set(ini: &str, section: &str, key: &str, value: &str) -> String {
     s
 }
 
+/// qBittorrent 5 silently refuses to start its Web UI without credentials,
+/// even with the localhost bypass: both are required.
 fn qbit_web_ready(ini: &str) -> bool {
     ini_get(ini, "Preferences", r"WebUI\Enabled").as_deref() == Some("true")
         && ini_get(ini, "Preferences", r"WebUI\LocalHostAuth").as_deref() == Some("false")
+        && qbit_has_credentials(ini)
+}
+
+fn qbit_has_credentials(ini: &str) -> bool {
+    ini_get(ini, "Preferences", r"WebUI\Username").is_some_and(|u| !u.is_empty())
+        && ini_get(ini, "Preferences", r"WebUI\Password_PBKDF2").is_some_and(|p| p.starts_with("\"@ByteArray(") || p.starts_with("@ByteArray("))
+}
+
+/// qBittorrent's password format: PBKDF2-HMAC-SHA512, 100 000 iterations,
+/// 16-byte salt, 64-byte key → `"@ByteArray(<b64 salt>:<b64 key>)"`.
+pub fn qbit_password_hash(password: &str, salt: &[u8; 16]) -> String {
+    use base64::Engine;
+    let mut key = [0u8; 64];
+    pbkdf2::pbkdf2_hmac::<sha2::Sha512>(password.as_bytes(), salt, 100_000, &mut key);
+    let b64 = base64::engine::general_purpose::STANDARD;
+    format!("\"@ByteArray({}:{})\"", b64.encode(salt), b64.encode(key))
 }
 
 fn qbit_port(ini: &str) -> u16 {
@@ -480,6 +498,7 @@ async fn setup_qbit(app: &AppHandle, state: &AppState, l: &Local, allow_restart:
     let ini = tokio::fs::read_to_string(&ini_path).await.unwrap_or_default();
     let running = process_running("qbittorrent.exe").await;
     let mut port = qbit_port(&ini);
+    let mut username = ini_get(&ini, "Preferences", r"WebUI\Username").unwrap_or_default();
 
     if !qbit_web_ready(&ini) {
         if running && !allow_restart {
@@ -520,6 +539,16 @@ async fn setup_qbit(app: &AppHandle, state: &AppState, l: &Local, allow_restart:
             new = ini_set(&new, "Preferences", r"WebUI\Address", "127.0.0.1");
         }
         new = ini_set(&new, "LegalNotice", "Accepted", "true");
+        if !qbit_has_credentials(&new) {
+            // A dedicated account for Keepsy: random password, kept only in the Windows vault.
+            progress(app, l.id, "configure", "Création d'un accès dédié à Keepsy (mot de passe aléatoire stocké dans le coffre-fort Windows)…");
+            let password = format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple());
+            let salt = *uuid::Uuid::new_v4().as_bytes();
+            new = ini_set(&new, "Preferences", r"WebUI\Username", "keepsy");
+            new = ini_set(&new, "Preferences", r"WebUI\Password_PBKDF2", &qbit_password_hash(&password, &salt));
+            secrets::set(&super::password_name("qbittorrent"), &password)?;
+            username = "keepsy".to_string();
+        }
         if let Some(parent) = ini_path.parent() {
             tokio::fs::create_dir_all(parent).await?;
         }
@@ -535,7 +564,7 @@ async fn setup_qbit(app: &AppHandle, state: &AppState, l: &Local, allow_restart:
         }
     }
     *state.qbit.lock().await = None;
-    save_integration(state, l.id, &format!("http://localhost:{port}"), "", serde_json::json!({})).await?;
+    save_integration(state, l.id, &format!("http://localhost:{port}"), &username, serde_json::json!({})).await?;
     Ok(outcome("ok", format!("qBittorrent configuré automatiquement (interface Web locale sur le port {port}).")))
 }
 
@@ -649,6 +678,25 @@ mod tests {
         assert_eq!(ini_get(&d, "Preferences", "C").as_deref(), Some("3"));
         assert_eq!(ini_get(&d, "Other", "C"), None);
         let e = ini_set(&b, "Preferences", r"WebUI\LocalHostAuth", "false");
-        assert!(qbit_web_ready(&e));
+        assert!(!qbit_web_ready(&e), "credentials are required by qBittorrent 5");
+        let f = ini_set(&ini_set(&e, "Preferences", r"WebUI\Username", "keepsy"), "Preferences", r"WebUI\Password_PBKDF2", &qbit_password_hash("x", &[1u8; 16]));
+        assert!(qbit_web_ready(&f));
+    }
+}
+
+#[cfg(test)]
+mod qbit_tests {
+    use super::*;
+
+    #[test]
+    fn password_hash_format_and_known_vector() {
+        let h = qbit_password_hash("adminadmin", &[0u8; 16]);
+        assert!(h.starts_with("\"@ByteArray(AAAAAAAAAAAAAAAAAAAAAA==:"));
+        assert!(h.ends_with(")\""));
+        // the key part is 64 bytes → 88 base64 chars
+        let key = h.trim_end_matches(")\"").split(':').nth(1).unwrap();
+        assert_eq!(key.len(), 88);
+        let ini = ini_set(&ini_set("", "Preferences", r"WebUI\Username", "keepsy"), "Preferences", r"WebUI\Password_PBKDF2", &h);
+        assert!(qbit_has_credentials(&ini));
     }
 }
