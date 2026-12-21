@@ -4,4 +4,8 @@ export type ReleaseSearchRequest = { tmdbId: number, mediaType: string, season: 
 /**
  * Free text replacing the generated query.
  */
-customQuery: string | null, };
+customQuery: string | null, 
+/**
+ * When set, partial results are streamed with this id.
+ */
+searchId: string | null, };

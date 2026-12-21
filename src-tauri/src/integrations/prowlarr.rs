@@ -130,6 +130,18 @@ impl Prowlarr {
         Ok(r.json().await.unwrap_or(serde_json::json!([])))
     }
 
+    /// Same as `search` but restricted to one indexer, so each can be awaited (and timed out) separately.
+    pub async fn search_indexer(&self, query: &str, categories: &[u32], indexer_id: i64) -> AppResult<Vec<RawRelease>> {
+        let mut q: Vec<(&str, String)> =
+            vec![("query", query.to_string()), ("type", "search".into()), ("limit", "100".into()), ("indexerIds", indexer_id.to_string())];
+        for c in categories {
+            q.push(("categories", c.to_string()));
+        }
+        let resp = self.req("/api/v1/search")?.query(&q).timeout(std::time::Duration::from_secs(60)).send().await?;
+        let r = Self::check(resp).await?;
+        Ok(r.json().await?)
+    }
+
     pub async fn search(&self, query: &str, categories: &[u32]) -> AppResult<Vec<RawRelease>> {
         let mut q: Vec<(&str, String)> = vec![("query", query.to_string()), ("type", "search".into()), ("limit", "100".into())];
         for c in categories {

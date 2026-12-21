@@ -1,16 +1,18 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { bytes, cx, date, epCode, img, langName, relTime, runtime } from "../lib/format";
-import { useAsync } from "../lib/hooks";
+import { useAsync, useEvent } from "../lib/hooks";
 import { confirmDialog, toast, toastError, useApp, type DetailTarget } from "../stores/app";
-import { Badge, Button, Callout, Empty, ErrorState, Poster, PosterRow, SectionHead, Skeleton, Spinner, Tabs, ease } from "./ui";
+import { Badge, Button, Callout, Empty, ErrorState, Poster, PosterRow, Progress, SectionHead, Skeleton, Spinner, Tabs, ease } from "./ui";
 import { SubtitleModal } from "./SubtitleModal";
 import { ErrorBoundary } from "./ErrorBoundary";
 import * as I from "./icons";
 import type { DetailsResponse } from "../bindings/DetailsResponse";
 import type { Episode } from "../bindings/Episode";
 import type { ReleaseView } from "../bindings/ReleaseView";
+import type { ReleaseBatch } from "../bindings/ReleaseBatch";
+import type { ReleaseSearchRequest } from "../bindings/ReleaseSearchRequest";
 import type { MediaFile } from "../bindings/MediaFile";
 
 export function DetailSheet() {
@@ -316,6 +318,38 @@ function DownloadPanel({ data, target }: { data: DetailsResponse; target: Detail
   );
 }
 
+/** Runs a release search and streams partial results (one batch per indexer) as they arrive. */
+function useReleaseStream() {
+  const handlers = useRef(new Map<string, (b: ReleaseBatch) => void>());
+  useEvent<ReleaseBatch>("keepsy://release-batch", (b) => handlers.current.get(b.searchId)?.(b));
+  return async (req: Partial<ReleaseSearchRequest>, onBatch: (b: ReleaseBatch) => void) => {
+    const searchId = crypto.randomUUID();
+    handlers.current.set(searchId, onBatch);
+    try {
+      return await api.releases.search({ ...req, searchId });
+    } finally {
+      handlers.current.delete(searchId);
+    }
+  };
+}
+
+const mergeReleases = (prev: ReleaseView[] | undefined, add: ReleaseView[]) => {
+  if (!add.length) return prev ?? [];
+  const ids = new Set((prev ?? []).map((r) => r.id));
+  return [...(prev ?? []), ...add.filter((r) => !ids.has(r.id))].sort((a, b) => b.score - a.score);
+};
+
+function SearchProgress({ done, total }: { done: number; total: number }) {
+  if (!total || done >= total) return null;
+  return (
+    <div className="row" style={{ fontSize: 12.5 }}>
+      <Spinner size={13} />
+      <span className="muted">{done}/{total} réponses d'indexeurs, les autres arrivent…</span>
+      <div className="grow" style={{ maxWidth: 220 }}><Progress value={done / total} height={4} /></div>
+    </div>
+  );
+}
+
 function useEnqueue(data: DetailsResponse) {
   const [busy, setBusy] = useState<string | null>(null);
   const enqueue = async (r: ReleaseView, season?: number | null, episode?: number | null) => {
@@ -338,19 +372,30 @@ function MovieDownload({ data, filters }: { data: DetailsResponse; filters: Filt
   const [res, setRes] = useState<ReleaseView[] | null>(null);
   const [queries, setQueries] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [loading, setLoading] = useState(false);
   const [custom, setCustom] = useState("");
   const { busy, enqueue } = useEnqueue(data);
+  const stream = useReleaseStream();
 
   const search = async (customQuery?: string) => {
     setLoading(true);
     setErr(null);
+    setRes([]);
+    setSkipped([]);
+    setProgress({ done: 0, total: 0 });
     try {
-      const r = await api.releases.search({ tmdbId: data.details.summary.tmdbId, mediaType: "movie", season: null, episode: null, customQuery: customQuery || null });
+      const r = await stream({ tmdbId: data.details.summary.tmdbId, mediaType: "movie", season: null, episode: null, customQuery: customQuery || null }, (b) => {
+        setProgress({ done: b.done, total: b.total });
+        setRes((p) => mergeReleases(p ?? [], b.releases));
+      });
       setRes(r.releases);
       setQueries(r.queries);
+      setSkipped(r.errors);
     } catch (e) {
       setErr(errorMessage(e));
+      setRes(null);
     } finally {
       setLoading(false);
     }
@@ -368,17 +413,19 @@ function MovieDownload({ data, filters }: { data: DetailsResponse; filters: Filt
         <Button onClick={() => search(custom)} icon={<I.IconRefresh size={15} />} loading={loading}>Rechercher</Button>
       </div>
       {err && <ErrorState message={err} onRetry={() => search()} />}
-      {loading && <div className="row" style={{ padding: 24, justifyContent: "center" }}><Spinner /> <span className="muted">Interrogation des indexeurs…</span></div>}
-      {!loading && res && (
+      {loading && !progress.total && <div className="row" style={{ padding: 12, justifyContent: "center" }}><Spinner /> <span className="muted">Interrogation des indexeurs…</span></div>}
+      {loading && <SearchProgress done={progress.done} total={progress.total} />}
+      {res && (res.length > 0 || !loading) && (
         <>
           <div className="muted" style={{ fontSize: 12.5 }}>{list.length} source(s) affichée(s) sur {res.length}</div>
           {list.length ? (
             <div className="list">{list.slice(0, 80).map((r) => <ReleaseRow key={r.id} r={r} busy={busy === r.id} onPick={() => enqueue(r)} />)}</div>
           ) : (
-            <Empty title="Aucune source ne correspond">Élargissez les filtres ou essayez une requête personnalisée (titre original, année…).</Empty>
+            !loading && <Empty title="Aucune source ne correspond">Élargissez les filtres ou essayez une requête personnalisée (titre original, année…).</Empty>
           )}
         </>
       )}
+      {!loading && skipped.length > 0 && <div className="hint">Indexeurs sans réponse : {skipped.join(" · ")}</div>}
     </>
   );
 }
@@ -481,7 +528,8 @@ interface Req {
 }
 
 function SeriesResults({ data, requests, filters }: { data: DetailsResponse; requests: Req[]; filters: Filters }) {
-  const [results, setResults] = useState<Record<string, { loading: boolean; error?: string; list?: ReleaseView[] }>>({});
+  const [results, setResults] = useState<Record<string, { loading: boolean; error?: string; list?: ReleaseView[]; done?: number; total?: number }>>({});
+  const stream = useReleaseStream();
   const [running, setRunning] = useState(false);
   const { busy, enqueue } = useEnqueue(data);
 
@@ -495,14 +543,17 @@ function SeriesResults({ data, requests, filters }: { data: DetailsResponse; req
       while (queue.length) {
         const r = queue.shift()!;
         try {
-          const res = await api.releases.search({ tmdbId: data.details.summary.tmdbId, mediaType: "tv", season: r.season, episode: r.episode, customQuery: null });
+          const res = await stream({ tmdbId: data.details.summary.tmdbId, mediaType: "tv", season: r.season, episode: r.episode, customQuery: null }, (b) =>
+            setResults((p) => ({ ...p, [r.key]: { ...p[r.key], loading: true, done: b.done, total: b.total, list: mergeReleases(p[r.key]?.list, b.releases) } })),
+          );
           setResults((p) => ({ ...p, [r.key]: { loading: false, list: res.releases } }));
         } catch (e) {
           setResults((p) => ({ ...p, [r.key]: { loading: false, error: errorMessage(e) } }));
         }
       }
     };
-    await Promise.all([worker(), worker(), worker()]);
+    // each search already queries indexers in parallel: two at a time is enough
+    await Promise.all([worker(), worker()]);
     setRunning(false);
   };
 
@@ -531,7 +582,7 @@ function SeriesResults({ data, requests, filters }: { data: DetailsResponse; req
           <div key={r.key}>
             <div className="row" style={{ marginBottom: 8 }}>
               <b>{r.label}</b>
-              {st.loading && <Spinner size={14} />}
+              {st.loading && <><Spinner size={14} />{st.total ? <span className="muted" style={{ fontSize: 12 }}>{st.done}/{st.total}</span> : null}</>}
               {st.list && <span className="muted" style={{ fontSize: 12 }}>{list.length} / {st.list.length} source(s)</span>}
             </div>
             {st.error && <Callout tone="err">{st.error}</Callout>}

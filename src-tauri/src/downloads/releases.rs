@@ -5,7 +5,8 @@
 
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
-use tauri::State;
+use futures::StreamExt;
+use tauri::{AppHandle, State};
 use ts_rs::TS;
 
 use crate::error::{AppError, AppResult};
@@ -25,6 +26,8 @@ pub struct ReleaseSearchRequest {
     pub episode: Option<i32>,
     /// Free text replacing the generated query.
     pub custom_query: Option<String>,
+    /// When set, partial results are streamed with this id.
+    pub search_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -173,8 +176,83 @@ fn matches_request(info: &ReleaseInfo, media_type: &str, season: Option<i32>, ep
     }
 }
 
+pub const RELEASE_BATCH_EVENT: &str = "keepsy://release-batch";
+/// One slow indexer must not hold back the others.
+const PER_INDEXER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+const PARALLEL_QUERIES: usize = 10;
+
+/// Partial results pushed to the UI as each indexer answers.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseBatch {
+    pub search_id: String,
+    pub indexer: String,
+    pub releases: Vec<ReleaseView>,
+    pub error: Option<String>,
+    pub done: u32,
+    pub total: u32,
+}
+
+struct ViewContext {
+    names: Vec<String>,
+    media_type: String,
+    season: Option<i32>,
+    episode: Option<i32>,
+    langs: Vec<String>,
+    resolutions: Vec<String>,
+}
+
+fn to_view(r: &RawRelease, ctx: &ViewContext) -> ReleaseView {
+    let info = release::parse(&r.title);
+    let norm = normalize_title(&r.title);
+    let title_match = ctx
+        .names
+        .iter()
+        .map(|n| if norm.starts_with(n.as_str()) { 1.0 } else { strsim::jaro_winkler(&norm.chars().take(n.len() + 6).collect::<String>(), n) })
+        .fold(0.0f64, f64::max);
+    let matches = matches_request(&info, &ctx.media_type, ctx.season, ctx.episode);
+    let score = release::score(&info, r.seeders.unwrap_or(0), &ctx.langs, &ctx.resolutions)
+        + if matches { 500 } else { 0 }
+        + (title_match * 300.0) as i64;
+    ReleaseView {
+        id: release_id(r),
+        title: r.title.clone(),
+        indexer: r.indexer.clone(),
+        protocol: r.protocol.clone(),
+        size: r.size,
+        seeders: r.seeders,
+        leechers: r.leechers,
+        publish_date: r.publish_date.clone(),
+        info,
+        score,
+        title_match,
+        matches_request: matches,
+        categories: r.categories.iter().map(|c| c.name.clone()).collect(),
+    }
+}
+
+/// Enabled indexers, cached for a minute (the list rarely changes during a search session).
+static ENABLED: std::sync::LazyLock<tokio::sync::Mutex<Option<(std::time::Instant, Vec<prowlarr::Indexer>)>>> =
+    std::sync::LazyLock::new(|| tokio::sync::Mutex::new(None));
+
+async fn enabled_indexers(p: &Prowlarr) -> AppResult<Vec<prowlarr::Indexer>> {
+    let mut g = ENABLED.lock().await;
+    if let Some((at, v)) = g.as_ref() {
+        if at.elapsed() < std::time::Duration::from_secs(60) {
+            return Ok(v.clone());
+        }
+    }
+    let v: Vec<_> = p.indexers().await?.into_iter().filter(|i| i.enable).collect();
+    *g = Some((std::time::Instant::now(), v.clone()));
+    Ok(v)
+}
+
+/// Searches every enabled indexer in parallel (not through Prowlarr's own fan-out, which
+/// waits for the slowest one). Results stream to the UI through `keepsy://release-batch`;
+/// the final, de-duplicated and ranked list is also returned.
 #[tauri::command]
-pub async fn releases_search(state: State<'_, AppState>, request: ReleaseSearchRequest) -> AppResult<ReleaseSearchResponse> {
+pub async fn releases_search(app: AppHandle, state: State<'_, AppState>, request: ReleaseSearchRequest) -> AppResult<ReleaseSearchResponse> {
     metadata::validate_type(&request.media_type)?;
     let cfg = crate::integrations::config(&state.db, "prowlarr").await?;
     let t = metadata::client(&state).await?;
@@ -191,74 +269,85 @@ pub async fn releases_search(state: State<'_, AppState>, request: ReleaseSearchR
     };
     let cats = prowlarr::categories_for(&s.media_type, s.is_anime);
     let p = Prowlarr::new(state.http().await, cfg);
-
-    let results = futures::future::join_all(queries.iter().map(|q| p.search(q, &cats))).await;
-    let mut raw: Vec<RawRelease> = Vec::new();
-    let mut errors = Vec::new();
-    for r in results {
-        match r {
-            Ok(v) => raw.extend(v),
-            Err(e) => errors.push(e.to_string()),
-        }
-    }
-    if raw.is_empty() && !errors.is_empty() {
-        return Err(AppError::integration(errors.remove(0)));
-    }
-    if raw.is_empty() {
-        // Distinguish "nothing found" from "Prowlarr has nowhere to search".
-        if let Ok(ix) = p.indexers().await {
-            if !ix.iter().any(|i| i.enable) {
-                return Err(AppError::NotConfigured(
-                    "Prowlarr n'a aucun indexeur actif : il ne peut chercher nulle part. Ajoutez vos indexeurs dans Prowlarr (Indexers › Add Indexer), puis relancez la recherche.".into(),
-                ));
-            }
-        }
+    let indexers = enabled_indexers(&p).await?;
+    if indexers.is_empty() {
+        return Err(AppError::NotConfigured(
+            "Prowlarr n'a aucun indexeur actif : il ne peut chercher nulle part. Ajoutez vos indexeurs dans Prowlarr (Indexers › Add Indexer), puis relancez la recherche.".into(),
+        ));
     }
 
     let settings = state.settings().await;
-    let names: Vec<String> = [s.title.as_str(), s.original_title.as_str()]
-        .iter()
-        .chain(d.alternative_titles.iter().map(|a| a.as_str()).collect::<Vec<_>>().iter())
-        .map(|n| normalize_title(n))
-        .filter(|n| !n.is_empty())
-        .collect();
+    let ctx = ViewContext {
+        names: [s.title.as_str(), s.original_title.as_str()]
+            .into_iter()
+            .chain(d.alternative_titles.iter().map(|a| a.as_str()))
+            .map(normalize_title)
+            .filter(|n| !n.is_empty())
+            .collect(),
+        media_type: s.media_type.clone(),
+        season: request.season,
+        episode: request.episode,
+        langs: settings.downloads.preferred_languages.clone(),
+        resolutions: settings.downloads.preferred_resolutions.clone(),
+    };
+    let search_id = request.search_id.clone().unwrap_or_default();
+
+    // one job per (indexer, query)
+    let jobs: Vec<(prowlarr::Indexer, String)> =
+        indexers.iter().flat_map(|ix| queries.iter().map(move |q| (ix.clone(), q.clone()))).collect();
+    let total = jobs.len() as u32;
+    let mut stream = futures::stream::iter(jobs.into_iter().map(|(ix, q)| {
+        let p = &p;
+        let cats = &cats;
+        async move {
+            let res = tokio::time::timeout(PER_INDEXER_TIMEOUT, p.search_indexer(&q, cats, ix.id)).await;
+            (ix, res)
+        }
+    }))
+    .buffer_unordered(PARALLEL_QUERIES);
 
     let mut seen = std::collections::HashSet::new();
-    let mut out = Vec::new();
-    for r in raw {
-        let id = release_id(&r);
-        if !seen.insert(id.clone()) {
-            continue;
+    let mut out: Vec<ReleaseView> = Vec::new();
+    let mut errors: Vec<String> = Vec::new();
+    let mut done = 0u32;
+    while let Some((ix, res)) = stream.next().await {
+        done += 1;
+        let (batch, error) = match res {
+            Ok(Ok(raw)) => {
+                let mut views = Vec::new();
+                for r in raw {
+                    let view = to_view(&r, &ctx);
+                    if seen.insert(view.id.clone()) {
+                        crate::metadata::cache_put(&state.db, &format!("release:{}", view.id), &CachedRelease::from(&r), 6 * 3600).await;
+                        views.push(view);
+                    }
+                }
+                (views, None)
+            }
+            Ok(Err(e)) => (vec![], Some(format!("{} : {}", ix.name, e))),
+            Err(_) => (vec![], Some(format!("{} : trop lent (plus de {} s), ignoré pour cette recherche", ix.name, PER_INDEXER_TIMEOUT.as_secs()))),
+        };
+        if let Some(e) = &error {
+            if !errors.contains(e) {
+                errors.push(e.clone());
+            }
         }
-        let info = release::parse(&r.title);
-        let norm = normalize_title(&r.title);
-        let title_match = names
-            .iter()
-            .map(|n| if norm.starts_with(n.as_str()) { 1.0 } else { strsim::jaro_winkler(&norm.chars().take(n.len() + 6).collect::<String>(), n) })
-            .fold(0.0f64, f64::max);
-        let matches = matches_request(&info, &s.media_type, request.season, request.episode);
-        let score = release::score(&info, r.seeders.unwrap_or(0), &settings.downloads.preferred_languages, &settings.downloads.preferred_resolutions)
-            + if matches { 500 } else { 0 }
-            + (title_match * 300.0) as i64;
-        crate::metadata::cache_put(&state.db, &format!("release:{id}"), &CachedRelease::from(&r), 6 * 3600).await;
-        out.push(ReleaseView {
-            id,
-            title: r.title.clone(),
-            indexer: r.indexer.clone(),
-            protocol: r.protocol.clone(),
-            size: r.size,
-            seeders: r.seeders,
-            leechers: r.leechers,
-            publish_date: r.publish_date.clone(),
-            info,
-            score,
-            title_match,
-            matches_request: matches,
-            categories: r.categories.iter().map(|c| c.name.clone()).collect(),
-        });
+        if !search_id.is_empty() {
+            crate::events::emit(
+                &app,
+                RELEASE_BATCH_EVENT,
+                ReleaseBatch { search_id: search_id.clone(), indexer: ix.name.clone(), releases: batch.clone(), error, done, total },
+            );
+        }
+        out.extend(batch);
+    }
+    drop(stream);
+
+    if out.is_empty() && errors.len() as u32 == total {
+        return Err(AppError::integration(errors.remove(0)));
     }
     out.sort_by(|a, b| b.score.cmp(&a.score));
-    tracing::info!(count = out.len(), "release search done");
+    tracing::info!(count = out.len(), indexers = indexers.len(), "release search done");
     Ok(ReleaseSearchResponse { queries, releases: out, errors })
 }
 
