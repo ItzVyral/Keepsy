@@ -149,9 +149,69 @@ fn launch(exe: &Path, args: &[&str]) -> AppResult<()> {
     Ok(())
 }
 
-/// Starts a Windows service if one exists for this app (Sonarr/Radarr/Prowlarr/Jellyfin can run as services).
-async fn start_service(name: &str) -> bool {
-    command("sc").args(["start", name]).output().await.map(|o| o.status.success()).unwrap_or(false)
+/// State of a Windows service ("RUNNING", "STOPPED", "START_PENDING"…), None if it doesn't exist.
+async fn service_state(name: &str) -> Option<String> {
+    let out = command("sc").args(["query", name]).output().await.ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    ["RUNNING", "START_PENDING", "STOP_PENDING", "STOPPED", "PAUSED"]
+        .into_iter()
+        .find(|s| text.contains(s))
+        .map(str::to_string)
+        .or(Some("UNKNOWN".into()))
+}
+
+/// Starts a Windows service; falls back to an elevated start (UAC prompt) when access is denied.
+async fn start_service(app: &AppHandle, id: &str, name: &str) -> bool {
+    if command("sc").args(["start", name]).output().await.map(|o| o.status.success()).unwrap_or(false) {
+        return true;
+    }
+    progress(app, id, "start", "Windows demande une autorisation pour démarrer le service…");
+    // `name` comes from Keepsy's fixed table, never from user input.
+    let script = format!("Start-Process -FilePath sc.exe -ArgumentList 'start','{name}' -Verb RunAs -WindowStyle Hidden -Wait");
+    command("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .output()
+        .await
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+}
+
+/// Brings a service up without ever running two instances at once:
+/// already listening → done; starting (installer, autostart, service) → wait;
+/// Windows service registered → start it; otherwise launch the program.
+async fn ensure_running(app: &AppHandle, id: &str, service: Option<&str>, exe: &Path, args: &[&str], port: u16, label: &str) -> bool {
+    if port_open(port).await {
+        return true;
+    }
+    let image = exe.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let console = image.replace(".exe", ".Console.exe");
+    let svc = match service {
+        Some(s) => service_state(s).await,
+        None => None,
+    };
+    let starting = svc.as_deref() == Some("START_PENDING") || process_running(&image).await || process_running(&console).await;
+    if starting {
+        progress(app, id, "start", format!("{label} est en train de démarrer, attente…"));
+        if wait_port(port, 60).await {
+            return true;
+        }
+    }
+    progress(app, id, "start", format!("Démarrage de {label}…"));
+    match (service, svc.as_deref()) {
+        (Some(s), Some(state)) if state != "RUNNING" => {
+            start_service(app, id, s).await;
+        }
+        (Some(_), Some(_)) => {}
+        _ => {
+            if launch(exe, args).is_err() {
+                return false;
+            }
+        }
+    }
+    wait_port(port, 90).await
 }
 
 // ---------------------------------------------------------------- *arr config.xml
@@ -393,14 +453,8 @@ async fn setup_arr(app: &AppHandle, state: &AppState, l: &Local) -> AppResult<Se
     let name = arr_name(l.id);
     let cfg_path = arr_config_path(l.id);
     let port_guess = std::fs::read_to_string(&cfg_path).ok().and_then(|x| parse_arr_config(&x).port).unwrap_or(l.default_port);
-    if !port_open(port_guess).await {
-        progress(app, l.id, "start", format!("Démarrage de {name}…"));
-        if !start_service(name).await {
-            launch(&(l.exe)(), &["-nobrowser"])?;
-        }
-        if !wait_port(port_guess, 60).await {
-            return Ok(outcome("error", format!("{name} ne répond pas sur le port {port_guess} après 60 secondes.")));
-        }
+    if !ensure_running(app, l.id, Some(name), &(l.exe)(), &["-nobrowser"], port_guess, name).await {
+        return Ok(outcome("error", format!("{name} ne répond pas sur le port {port_guess}. Ouvrez {name} une fois manuellement, puis réessayez.")));
     }
     // config.xml is written on first start
     let mut cfg = ArrConfig::default();
@@ -476,9 +530,7 @@ async fn setup_qbit(app: &AppHandle, state: &AppState, l: &Local, allow_restart:
     }
 
     if !port_open(port).await {
-        progress(app, l.id, "start", "Démarrage de qBittorrent…");
-        launch(&(l.exe)(), &[])?;
-        if !wait_port(port, 45).await {
+        if !ensure_running(app, l.id, None, &(l.exe)(), &[], port, "qBittorrent").await {
             return Ok(outcome("error", format!("qBittorrent ne répond pas sur le port {port}. Vérifiez qu'il s'est bien ouvert.")));
         }
     }
@@ -488,11 +540,7 @@ async fn setup_qbit(app: &AppHandle, state: &AppState, l: &Local, allow_restart:
 }
 
 async fn setup_plex(app: &AppHandle, state: &AppState, l: &Local) -> AppResult<SetupOutcome> {
-    if !port_open(l.default_port).await {
-        progress(app, l.id, "start", "Démarrage de Plex Media Server…");
-        launch(&(l.exe)(), &[])?;
-        wait_port(l.default_port, 60).await;
-    }
+    ensure_running(app, l.id, None, &(l.exe)(), &[], l.default_port, "Plex Media Server").await;
     save_integration(state, l.id, "http://localhost:32400", "", serde_json::json!({})).await?;
     match plex_token().await {
         Some(t) => {
@@ -508,13 +556,7 @@ async fn setup_plex(app: &AppHandle, state: &AppState, l: &Local) -> AppResult<S
 }
 
 async fn setup_jellyfin(app: &AppHandle, state: &AppState, l: &Local) -> AppResult<SetupOutcome> {
-    if !port_open(l.default_port).await {
-        progress(app, l.id, "start", "Démarrage de Jellyfin…");
-        if !start_service("JellyfinServer").await {
-            launch(&(l.exe)(), &[])?;
-        }
-        wait_port(l.default_port, 60).await;
-    }
+    ensure_running(app, l.id, Some("JellyfinServer"), &(l.exe)(), &[], l.default_port, "Jellyfin").await;
     save_integration(state, l.id, "http://localhost:8096", "", serde_json::json!({})).await?;
     if secrets::has(&super::secret_name("jellyfin")) {
         return Ok(outcome("ok", "Jellyfin configuré."));
