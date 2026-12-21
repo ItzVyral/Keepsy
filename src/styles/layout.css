@@ -663,8 +663,10 @@
 .palette {
   position: fixed;
   top: 12vh;
-  left: 50%;
-  transform: translateX(-50%);
+  /* centred without `transform`: framer-motion animates transform (y/scale) and would override it */
+  left: 0;
+  right: 0;
+  margin-inline: auto;
   width: min(680px, calc(100vw - 48px));
   z-index: 150;
   background: var(--bg-elev);
