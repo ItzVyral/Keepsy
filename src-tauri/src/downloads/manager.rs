@@ -80,7 +80,13 @@ async fn tick(app: &AppHandle, state: &AppState) -> AppResult<()> {
     let mut changed = false;
 
     // 1. mirror client state
-    for d in rows.iter().filter(|d| ACTIVE.contains(&d.status.as_str()) || (d.status == "completed" && !d.post_processed)) {
+    // An "error" row whose torrent is actually in the client (e.g. a send reported as failed
+    // although the client accepted it) is recovered and synced like any active download.
+    for d in rows.iter().filter(|d| {
+        ACTIVE.contains(&d.status.as_str())
+            || (d.status == "completed" && !d.post_processed)
+            || (d.status == "error" && by_tag.contains_key(&tag_of(&d.id)))
+    }) {
         let tag = tag_of(&d.id);
         match by_tag.get(&tag) {
             Some(t) => {

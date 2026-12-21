@@ -126,7 +126,7 @@ impl QbitSession {
             }
             let resp = rb.send().await?;
             match resp.status().as_u16() {
-                200 => return Ok(resp),
+                200..=299 => return Ok(resp), // qBittorrent 5 answers 202 Accepted to torrents/add
                 403 if attempt == 0 => {
                     self.login().await?;
                     continue;
