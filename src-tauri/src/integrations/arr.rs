@@ -192,7 +192,197 @@ pub async fn arr_add(state: State<'_, AppState>, media_type: String, tmdb_id: i6
     let cfg = super::config(&state.db, id).await?;
     let t = crate::metadata::client(&state).await?;
     let d = crate::metadata::details_cached(&state, &t, &media_type, tmdb_id).await?;
-    let msg = Arr::new(state.http().await, cfg).add(tmdb_id, d.tvdb_id).await?;
+    // a fresh Sonarr/Radarr has no root folder, client or indexer: set them up first
+    let setup = ensure_stack(&state, id).await?;
+    let mut msg = Arr::new(state.http().await, cfg).add(tmdb_id, d.tvdb_id).await?;
+    if !setup.is_empty() {
+        msg = format!("{msg} Configuré au passage : {}.", setup.join(", "));
+    }
     crate::database::log_activity(&state.db, "arr", &format!("{} : {}", d.summary.title, msg), None).await;
     Ok(msg)
+}
+
+// ---------------------------------------------------------------- automatic stack setup
+
+/// Sets a value on every field named `name` in a *arr/Prowlarr schema object.
+fn set_field(obj: &mut serde_json::Value, name: &str, value: serde_json::Value) {
+    if let Some(fields) = obj.get_mut("fields").and_then(|f| f.as_array_mut()) {
+        for f in fields.iter_mut().filter(|f| f.get("name").and_then(|n| n.as_str()) == Some(name)) {
+            f["value"] = value.clone();
+        }
+    }
+}
+
+fn first_error(text: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(text).ok()?;
+    let arr = v.as_array().cloned().unwrap_or_else(|| vec![v]);
+    arr.iter()
+        .filter_map(|e| e.get("errorMessage").or_else(|| e.get("message")).and_then(|m| m.as_str()))
+        .next()
+        .map(str::to_string)
+}
+
+impl Arr {
+    fn key(&self) -> AppResult<&str> {
+        self.cfg.require_secret()
+    }
+
+    async fn get_json(&self, path: &str) -> AppResult<serde_json::Value> {
+        let r = self.get(path)?.send().await?;
+        Ok(self.check(r).await?.json().await?)
+    }
+
+    async fn post_json(&self, path: &str, body: &serde_json::Value) -> AppResult<serde_json::Value> {
+        let r = self.http.post(self.cfg.endpoint(path)?).header("X-Api-Key", self.key()?).json(body).send().await?;
+        if r.status().is_success() {
+            return Ok(r.json().await.unwrap_or_default());
+        }
+        let code = r.status().as_u16();
+        let text = r.text().await.unwrap_or_default();
+        Err(AppError::integration(format!("{} : {}", self.name(), first_error(&text).unwrap_or_else(|| http_status_message(code)))))
+    }
+
+    /// Adds `dir` as root folder when none exists. Returns a description of what was done.
+    async fn ensure_root_folder(&self, dir: &str) -> AppResult<Option<String>> {
+        let roots = self.get_json("/api/v3/rootfolder").await?;
+        if roots.as_array().is_some_and(|a| !a.is_empty()) {
+            return Ok(None);
+        }
+        if dir.trim().is_empty() {
+            return Err(AppError::NotConfigured(format!(
+                "{} n'a aucun dossier racine et Keepsy ne sait pas lequel utiliser : définissez le dossier {} dans Paramètres › Stockage.",
+                self.name(),
+                if self.cfg.id == "radarr" { "Films" } else { "Séries" }
+            )));
+        }
+        match self.post_json("/api/v3/rootfolder", &serde_json::json!({ "path": dir })).await {
+            Ok(_) => Ok(Some(format!("dossier racine {dir}"))),
+            Err(e) => {
+                let m = e.to_string();
+                if m.to_lowercase().contains("writable") || m.to_lowercase().contains("access") || m.to_lowercase().contains("permission") {
+                    Err(AppError::integration(format!(
+                        "{} ne peut pas écrire dans {dir}. Il tourne comme service Windows (compte « LocalService ») sans accès à ce dossier. Donnez-lui l'accès (clic droit sur le dossier › Propriétés › Sécurité › Modifier › Ajouter « LOCAL SERVICE » en Modification), puis réessayez.",
+                        self.name()
+                    )))
+                } else {
+                    Err(e)
+                }
+            }
+        }
+    }
+
+    /// Adds qBittorrent as download client when none exists.
+    async fn ensure_download_client(&self, qbit: &super::Config) -> AppResult<Option<String>> {
+        let clients = self.get_json("/api/v3/downloadclient").await?;
+        if clients.as_array().is_some_and(|a| !a.is_empty()) {
+            return Ok(None);
+        }
+        let schema = self.get_json("/api/v3/downloadclient/schema").await?;
+        let mut body = schema
+            .as_array()
+            .and_then(|a| a.iter().find(|d| d.get("implementation").and_then(|i| i.as_str()) == Some("QBittorrent")).cloned())
+            .ok_or_else(|| AppError::integration(format!("{} ne propose pas qBittorrent comme client.", self.name())))?;
+        let url = qbit.base()?;
+        set_field(&mut body, "host", url.host_str().unwrap_or("localhost").into());
+        set_field(&mut body, "port", url.port_or_known_default().unwrap_or(8080).into());
+        set_field(&mut body, "useSsl", (url.scheme() == "https").into());
+        set_field(&mut body, "username", qbit.username.clone().into());
+        set_field(&mut body, "password", qbit.password.clone().unwrap_or_default().into());
+        let category = if self.cfg.id == "radarr" { ("movieCategory", "radarr") } else { ("tvCategory", "sonarr") };
+        set_field(&mut body, category.0, category.1.into());
+        body["name"] = "qBittorrent".into();
+        body["enable"] = true.into();
+        body["priority"] = 1.into();
+        body.as_object_mut().map(|o| o.remove("id"));
+        self.post_json("/api/v3/downloadclient", &body).await?;
+        Ok(Some("client qBittorrent".into()))
+    }
+}
+
+/// Links Sonarr/Radarr in Prowlarr so it pushes its indexers to them, then triggers a sync.
+async fn ensure_prowlarr_link(http: &reqwest::Client, prowlarr: &super::Config, arr: &super::Config) -> AppResult<Option<String>> {
+    let name = if arr.id == "radarr" { "Radarr" } else { "Sonarr" };
+    let key = prowlarr.require_secret()?;
+    let apps: serde_json::Value = http.get(prowlarr.endpoint("/api/v1/applications")?).header("X-Api-Key", key).send().await?.error_for_status()?.json().await?;
+    if apps.as_array().is_some_and(|a| a.iter().any(|x| x.get("implementation").and_then(|i| i.as_str()) == Some(name))) {
+        return Ok(None);
+    }
+    let schema: serde_json::Value = http.get(prowlarr.endpoint("/api/v1/applications/schema")?).header("X-Api-Key", key).send().await?.error_for_status()?.json().await?;
+    let mut body = schema
+        .as_array()
+        .and_then(|a| a.iter().find(|d| d.get("implementation").and_then(|i| i.as_str()) == Some(name)).cloned())
+        .ok_or_else(|| AppError::integration(format!("Prowlarr ne propose pas {name}.")))?;
+    set_field(&mut body, "prowlarrUrl", prowlarr.url.trim_end_matches('/').into());
+    set_field(&mut body, "baseUrl", arr.url.trim_end_matches('/').into());
+    set_field(&mut body, "apiKey", arr.require_secret()?.into());
+    body["name"] = name.into();
+    body["syncLevel"] = "fullSync".into();
+    body.as_object_mut().map(|o| o.remove("id"));
+    let r = http.post(prowlarr.endpoint("/api/v1/applications")?).header("X-Api-Key", key).json(&body).send().await?;
+    if !r.status().is_success() {
+        let code = r.status().as_u16();
+        let text = r.text().await.unwrap_or_default();
+        return Err(AppError::integration(format!("Prowlarr : {}", first_error(&text).unwrap_or_else(|| http_status_message(code)))));
+    }
+    // push the indexers right away instead of waiting for Prowlarr's schedule
+    let _ = http
+        .post(prowlarr.endpoint("/api/v1/command")?)
+        .header("X-Api-Key", key)
+        .json(&serde_json::json!({ "name": "ApplicationIndexerSync" }))
+        .send()
+        .await;
+    Ok(Some(format!("lien Prowlarr › {name} (indexeurs synchronisés)")))
+}
+
+/// Makes Sonarr/Radarr usable end to end: root folder, qBittorrent, Prowlarr indexers.
+/// Each step only runs when missing; returns what was configured.
+pub async fn ensure_stack(state: &AppState, id: &str) -> AppResult<Vec<String>> {
+    let cfg = super::config(&state.db, id).await?;
+    let http = state.http().await;
+    let arr = Arr::new(http.clone(), cfg.clone());
+    let s = state.settings().await;
+    let dir = if id == "radarr" {
+        s.storage.movies_dir.clone()
+    } else if !s.storage.series_dir.is_empty() {
+        s.storage.series_dir.clone()
+    } else {
+        s.storage.anime_dir.clone()
+    };
+    let mut done = Vec::new();
+    done.extend(arr.ensure_root_folder(&dir).await?);
+    if let Ok(qbit) = super::config(&state.db, "qbittorrent").await {
+        match arr.ensure_download_client(&qbit).await {
+            Ok(v) => done.extend(v),
+            Err(e) => tracing::warn!(error = %e, "download client setup failed"),
+        }
+    }
+    if let Ok(prowlarr) = super::config(&state.db, "prowlarr").await {
+        match ensure_prowlarr_link(&http, &prowlarr, &cfg).await {
+            Ok(v) => done.extend(v),
+            Err(e) => tracing::warn!(error = %e, "prowlarr link failed"),
+        }
+    }
+    if !done.is_empty() {
+        tracing::info!(service = id, steps = ?done, "*arr stack configured");
+    }
+    Ok(done)
+}
+
+#[cfg(test)]
+mod stack_tests {
+    use super::*;
+
+    #[test]
+    fn sets_named_fields() {
+        let mut v = serde_json::json!({ "fields": [{ "name": "host", "value": "x" }, { "name": "port", "value": 1 }] });
+        set_field(&mut v, "port", 8080.into());
+        assert_eq!(v["fields"][1]["value"], 8080);
+        assert_eq!(v["fields"][0]["value"], "x");
+    }
+
+    #[test]
+    fn reads_arr_errors() {
+        assert_eq!(first_error(r#"[{"propertyName":"Path","errorMessage":"Folder is not writable"}]"#).as_deref(), Some("Folder is not writable"));
+        assert_eq!(first_error(r#"{"message":"boom"}"#).as_deref(), Some("boom"));
+    }
 }

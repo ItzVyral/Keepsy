@@ -658,6 +658,24 @@ pub async fn extension_setup(app: AppHandle, state: State<'_, AppState>, id: Str
             crate::downloads::apply_network_limits(&app).await;
             state.download_wakeup.notify_one();
         }
+        // wire the media managers together (root folder, qBittorrent, Prowlarr indexers)
+        let targets: Vec<&str> = match l.id {
+            "sonarr" | "radarr" => vec![l.id],
+            "prowlarr" | "qbittorrent" => vec!["sonarr", "radarr"],
+            _ => vec![],
+        };
+        let mut extra = Vec::new();
+        for t in targets {
+            if !super::is_enabled(&state.db, t).await {
+                continue;
+            }
+            progress(&app, l.id, "configure", format!("Configuration de {t} (dossier, client, indexeurs)…"));
+            match super::arr::ensure_stack(&state, t).await {
+                Ok(done) => extra.extend(done),
+                Err(e) => extra.push(format!("{t} : {e}")),
+            }
+        }
+        let out = if extra.is_empty() { out } else { SetupOutcome { message: format!("{} Aussi configuré : {}.", out.message, extra.join(", ")), ..out } };
         crate::database::log_activity(&state.db, "extension", &out.message, None).await;
         return Ok(SetupOutcome { message: format!("{} {}", out.message, t.message), ..out });
     }
