@@ -1,0 +1,90 @@
+server:
+  host: 0.0.0.0
+  port: 8191
+  version: "3.3.24-keepsy"
+  request_id_header: X-Request-ID
+
+browser:
+  engine: camoufox
+  headless: false
+  executable_path: ""
+  launch_proxy: ""
+  args: []
+  locale: en-US
+  humanize: true
+  geoip: false
+  camoufox_options: {}
+  patchright_options: {}
+
+pool:
+  size: 4
+  max_requests: 25
+  max_minutes: 30
+  max_memory_mb: 900
+  stale_after_seconds: 120
+  restart_backoff_seconds: 2
+  health_interval_seconds: 5
+  queue_size: 256
+
+timeouts:
+  navigation: 25000
+  challenge: 45000
+  token_wait: 20000
+  settle: 1500
+  settle_after_solve: 1200
+  max_default: 180000
+  min_default: 1000
+  rpc_margin: 5
+
+security:
+  blacklist: []
+  allow_private: true
+  max_response_bytes: 12000000
+
+sessions:
+  ttl_minutes: 60
+  sliding_ttl: true
+  max_sessions: 128
+  persist: false
+  persist_path: data/sessions.enc
+  encryption_key_env: KEEPSY_SESSION_KEY
+
+cache:
+  enabled: true
+  max_entries: 256
+  min_ttl_seconds: 30
+  max_ttl_seconds: 86400
+  invalidate_statuses: [403, 503]
+
+challenge:
+  enabled: true
+  interactive: true
+  mouse_steps: 24
+  mouse_noise_px: 3.0
+  gaussian_mean_ms: 90
+  gaussian_sigma_ms: 35
+  poll_interval_ms: 250
+  click_offset_ratio: [0.35, 0.65]
+  max_clicks: 3
+  resume_attempts: 2
+
+user_agents:
+  - "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
+  - "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:127.0) Gecko/20100101 Firefox/127.0"
+  - "Mozilla/5.0 (X11; Linux x86_64; rv:126.0) Gecko/20100101 Firefox/126.0"
+
+proxies:
+  default: ""
+  pool: []
+
+dry_run: false
+
+logging:
+  level: INFO
+  json: true
+
+metrics:
+  enabled: true
+
+admin:
+  token: ""

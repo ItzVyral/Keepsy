@@ -17,7 +17,8 @@ export default defineConfig({
   envPrefix: ["VITE_", "TAURI_ENV_*"],
   build: {
     target: "es2022",
-    minify: process.env.TAURI_ENV_DEBUG ? false : "esbuild",
+    // Vite 8 minifies with its built-in (Oxc) minifier; "esbuild" would need an extra package.
+    minify: !process.env.TAURI_ENV_DEBUG,
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
     chunkSizeWarningLimit: 1500,
   },

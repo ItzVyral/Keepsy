@@ -1,0 +1,55 @@
+services:
+  keepsy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      platforms:
+        - linux/amd64
+        - linux/arm64
+    image: keepsy:local
+    container_name: keepsy
+    restart: unless-stopped
+    ports:
+      - "8191:8191"
+    shm_size: 2gb
+    environment:
+      KEEPSY_POOL_SIZE: "4"
+      KEEPSY_POOL_MAX_REQUESTS: "25"
+      KEEPSY_POOL_MAX_MINUTES: "30"
+      KEEPSY_POOL_MAX_MEMORY_MB: "900"
+      KEEPSY_ENGINE: camoufox
+      KEEPSY_HEADLESS: "false"
+      KEEPSY_INTERACTIVE: "true"
+      KEEPSY_DRY_RUN: "0"
+      KEEPSY_LOG_LEVEL: INFO
+      KEEPSY_SESSION_PERSIST: "true"
+      KEEPSY_SESSION_KEY: "${KEEPSY_SESSION_KEY:-}"
+      KEEPSY_CONFIG: /app/config.yaml
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8191/health', timeout=5).status == 200 else 1)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 90s
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    restart: unless-stopped
+    depends_on:
+      keepsy:
+        condition: service_healthy
+    ports:
+      - "9696:9696"
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: UTC
+      FLARESOLVERR_URL: http://keepsy:8191
+      PROWLARR__FLARESOLVERRURL: http://keepsy:8191
+      PROWLARR__FLARESOLVERRENABLED: "true"
+    volumes:
+      - ./prowlarr-config:/config
