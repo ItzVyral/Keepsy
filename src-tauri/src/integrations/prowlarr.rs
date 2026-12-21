@@ -198,10 +198,13 @@ impl Prowlarr {
                         .join(" ")
                 })
                 .filter(|s| !s.is_empty());
-            return Err(AppError::integration(format!(
-                "Prowlarr refuse cet indexeur : {}",
-                detail.unwrap_or_else(|| http_status_message(code))
-            )));
+            let detail = detail.unwrap_or_else(|| http_status_message(code));
+            if detail.to_lowercase().contains("cloudflare") {
+                return Err(AppError::integration(
+                    "Ce site bloque les accès automatisés (protection Cloudflare) : Prowlarr ne peut pas l'interroger. Choisissez un autre indexeur.",
+                ));
+            }
+            return Err(AppError::integration(format!("Prowlarr refuse cet indexeur : {detail}")));
         }
         Ok(r.json().await?)
     }
