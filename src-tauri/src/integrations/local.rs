@@ -327,15 +327,31 @@ pub fn ini_set(ini: &str, section: &str, key: &str, value: &str) -> String {
 
 /// qBittorrent 5 silently refuses to start its Web UI without credentials,
 /// even with the localhost bypass: both are required.
+/// Web UI setting: qBittorrent 5.x keeps it in its own `[WebUI]` section,
+/// 4.x in `[Preferences]` as `WebUI\<key>`. The 5.x location wins.
+pub fn qbit_get(ini: &str, key: &str) -> Option<String> {
+    ini_get(ini, "WebUI", key).or_else(|| ini_get(ini, "Preferences", &format!(r"WebUI\{key}")))
+}
+
+/// Writes a Web UI setting in both places so it works on qBittorrent 4.x and 5.x.
+pub fn qbit_set(ini: &str, key: &str, value: &str) -> String {
+    let a = ini_set(ini, "WebUI", key, value);
+    ini_set(&a, "Preferences", &format!(r"WebUI\{key}"), value)
+}
+
 fn qbit_web_ready(ini: &str) -> bool {
-    ini_get(ini, "Preferences", r"WebUI\Enabled").as_deref() == Some("true")
-        && ini_get(ini, "Preferences", r"WebUI\LocalHostAuth").as_deref() == Some("false")
+    qbit_get(ini, "Enabled").as_deref() == Some("true")
+        && qbit_get(ini, "LocalHostAuth").as_deref() == Some("false")
         && qbit_has_credentials(ini)
 }
 
+/// A password must exist; the username defaults to `admin` in qBittorrent.
 fn qbit_has_credentials(ini: &str) -> bool {
-    ini_get(ini, "Preferences", r"WebUI\Username").is_some_and(|u| !u.is_empty())
-        && ini_get(ini, "Preferences", r"WebUI\Password_PBKDF2").is_some_and(|p| p.starts_with("\"@ByteArray(") || p.starts_with("@ByteArray("))
+    qbit_get(ini, "Password_PBKDF2").is_some_and(|p| p.starts_with("\"@ByteArray(") || p.starts_with("@ByteArray("))
+}
+
+fn qbit_username(ini: &str) -> String {
+    qbit_get(ini, "Username").filter(|u| !u.is_empty()).unwrap_or_else(|| "admin".into())
 }
 
 /// qBittorrent's password format: PBKDF2-HMAC-SHA512, 100 000 iterations,
@@ -349,7 +365,7 @@ pub fn qbit_password_hash(password: &str, salt: &[u8; 16]) -> String {
 }
 
 fn qbit_port(ini: &str) -> u16 {
-    ini_get(ini, "Preferences", r"WebUI\Port").and_then(|p| p.parse().ok()).unwrap_or(8080)
+    qbit_get(ini, "Port").and_then(|p| p.parse().ok()).unwrap_or(8080)
 }
 
 // ---------------------------------------------------------------- Plex registry
@@ -498,7 +514,7 @@ async fn setup_qbit(app: &AppHandle, state: &AppState, l: &Local, allow_restart:
     let ini = tokio::fs::read_to_string(&ini_path).await.unwrap_or_default();
     let running = process_running("qbittorrent.exe").await;
     let mut port = qbit_port(&ini);
-    let mut username = ini_get(&ini, "Preferences", r"WebUI\Username").unwrap_or_default();
+    let mut username = qbit_username(&ini);
 
     if !qbit_web_ready(&ini) {
         if running && !allow_restart {
@@ -521,7 +537,7 @@ async fn setup_qbit(app: &AppHandle, state: &AppState, l: &Local, allow_restart:
             }
         }
         // pick a free port if 8080 is taken by something else
-        if ini_get(&ini, "Preferences", r"WebUI\Port").is_none() && port_open(port).await {
+        if qbit_get(&ini, "Port").is_none() && port_open(port).await {
             port = 8090;
             for p in [8090u16, 8181, 18080] {
                 if !port_open(p).await {
@@ -532,11 +548,11 @@ async fn setup_qbit(app: &AppHandle, state: &AppState, l: &Local, allow_restart:
         }
         progress(app, l.id, "configure", "Activation de l'interface Web (accès local uniquement)…");
         let mut new = ini.clone();
-        new = ini_set(&new, "Preferences", r"WebUI\Enabled", "true");
-        new = ini_set(&new, "Preferences", r"WebUI\Port", &port.to_string());
-        new = ini_set(&new, "Preferences", r"WebUI\LocalHostAuth", "false");
-        if ini_get(&new, "Preferences", r"WebUI\Address").is_none() {
-            new = ini_set(&new, "Preferences", r"WebUI\Address", "127.0.0.1");
+        new = qbit_set(&new, "Enabled", "true");
+        new = qbit_set(&new, "Port", &port.to_string());
+        new = qbit_set(&new, "LocalHostAuth", "false");
+        if qbit_get(&new, "Address").is_none() {
+            new = qbit_set(&new, "Address", "127.0.0.1");
         }
         new = ini_set(&new, "LegalNotice", "Accepted", "true");
         if !qbit_has_credentials(&new) {
@@ -544,8 +560,8 @@ async fn setup_qbit(app: &AppHandle, state: &AppState, l: &Local, allow_restart:
             progress(app, l.id, "configure", "Création d'un accès dédié à Keepsy (mot de passe aléatoire stocké dans le coffre-fort Windows)…");
             let password = format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple());
             let salt = *uuid::Uuid::new_v4().as_bytes();
-            new = ini_set(&new, "Preferences", r"WebUI\Username", "keepsy");
-            new = ini_set(&new, "Preferences", r"WebUI\Password_PBKDF2", &qbit_password_hash(&password, &salt));
+            new = qbit_set(&new, "Username", "keepsy");
+            new = qbit_set(&new, "Password_PBKDF2", &qbit_password_hash(&password, &salt));
             secrets::set(&super::password_name("qbittorrent"), &password)?;
             username = "keepsy".to_string();
         }
@@ -698,5 +714,26 @@ mod qbit_tests {
         assert_eq!(key.len(), 88);
         let ini = ini_set(&ini_set("", "Preferences", r"WebUI\Username", "keepsy"), "Preferences", r"WebUI\Password_PBKDF2", &h);
         assert!(qbit_has_credentials(&ini));
+    }
+}
+
+#[cfg(test)]
+mod qbit5_tests {
+    use super::*;
+
+    /// Layout written by qBittorrent 5.3 itself (observed on a real install).
+    #[test]
+    fn reads_qbittorrent_5_webui_section() {
+        let ini = "[Preferences]\r\nGeneral\\Locale=fr\r\n\r\n[WebUI]\r\nLocalHostAuth=false\r\nPassword_PBKDF2=\"@ByteArray(AA==:BB==)\"\r\nEnabled=true\r\n";
+        assert!(qbit_web_ready(ini));
+        assert_eq!(qbit_username(ini), "admin");
+        assert_eq!(qbit_port(ini), 8080);
+    }
+
+    #[test]
+    fn writes_both_layouts() {
+        let s = qbit_set("", "Enabled", "true");
+        assert_eq!(ini_get(&s, "WebUI", "Enabled").as_deref(), Some("true"));
+        assert_eq!(ini_get(&s, "Preferences", r"WebUI\Enabled").as_deref(), Some("true"));
     }
 }
