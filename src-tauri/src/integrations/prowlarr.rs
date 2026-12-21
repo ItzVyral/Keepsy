@@ -199,9 +199,20 @@ impl Prowlarr {
                 })
                 .filter(|s| !s.is_empty());
             let detail = detail.unwrap_or_else(|| http_status_message(code));
-            if detail.to_lowercase().contains("cloudflare") {
+            let low = detail.to_lowercase();
+            if low.contains("cloudflare") {
                 return Err(AppError::integration(
                     "Ce site bloque les accès automatisés (protection Cloudflare) : Prowlarr ne peut pas l'interroger. Choisissez un autre indexeur.",
+                ));
+            }
+            if low.contains("forbidden") {
+                return Err(AppError::integration(
+                    "Le site de cet indexeur refuse les requêtes (erreur 403). Il bloque peut-être les accès automatisés, est inaccessible depuis votre pays, ou a changé d'adresse. Essayez une autre adresse dans « Base Url », ou un autre indexeur.",
+                ));
+            }
+            if low.contains("unable to connect") || low.contains("timed out") || low.contains("name resolution") {
+                return Err(AppError::integration(
+                    "Impossible de joindre le site de cet indexeur (hors ligne, bloqué par votre fournisseur d'accès, ou adresse obsolète). Essayez une autre adresse dans « Base Url », ou un autre indexeur.",
                 ));
             }
             return Err(AppError::integration(format!("Prowlarr refuse cet indexeur : {detail}")));
