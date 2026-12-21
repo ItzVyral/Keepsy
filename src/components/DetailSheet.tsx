@@ -3,9 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { bytes, cx, date, epCode, img, langName, relTime, runtime } from "../lib/format";
 import { useAsync } from "../lib/hooks";
-import { confirmDialog, toast, toastError, useApp } from "../stores/app";
+import { confirmDialog, toast, toastError, useApp, type DetailTarget } from "../stores/app";
 import { Badge, Button, Callout, Empty, ErrorState, Poster, PosterRow, SectionHead, Skeleton, Spinner, Tabs, ease } from "./ui";
 import { SubtitleModal } from "./SubtitleModal";
+import { ErrorBoundary } from "./ErrorBoundary";
 import * as I from "./icons";
 import type { DetailsResponse } from "../bindings/DetailsResponse";
 import type { Episode } from "../bindings/Episode";
@@ -27,7 +28,9 @@ export function DetailSheet() {
         <>
           <motion.div className="sheet-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} />
           <motion.aside className="sheet" initial={{ y: 24, scale: 0.985, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} exit={{ y: 16, scale: 0.985, opacity: 0 }} transition={{ duration: 0.34, ease }} key={`${detail.mediaType}-${detail.tmdbId}`}>
-            <SheetContent />
+            <ErrorBoundary label="fiche" onReset={close}>
+              <SheetContent target={detail} />
+            </ErrorBoundary>
           </motion.aside>
         </>
       )}
@@ -35,8 +38,7 @@ export function DetailSheet() {
   );
 }
 
-function SheetContent() {
-  const target = useApp((s) => s.detail)!;
+function SheetContent({ target }: { target: DetailTarget }) {
   const close = useApp((s) => s.closeDetail);
   const [tab, setTab] = useState<"overview" | "download" | "files">(target.tab ?? "overview");
   const { data, error, loading, reload, setData } = useAsync(() => api.media.details(target.mediaType, target.tmdbId), [target.mediaType, target.tmdbId]);
@@ -118,7 +120,7 @@ function SheetContent() {
         <AnimatePresence mode="wait">
           <motion.div key={tab} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
             {tab === "overview" && <Overview data={data} />}
-            {tab === "download" && <DownloadPanel data={data} />}
+            {tab === "download" && <DownloadPanel data={data} target={target} />}
             {tab === "files" && <FilesPanel data={data} onChanged={() => reload(true)} />}
           </motion.div>
         </AnimatePresence>
@@ -294,7 +296,7 @@ function ReleaseRow({ r, onPick, busy }: { r: ReleaseView; onPick: () => void; b
   );
 }
 
-function DownloadPanel({ data }: { data: DetailsResponse }) {
+function DownloadPanel({ data, target }: { data: DetailsResponse; target: DetailTarget }) {
   const d = data.details;
   const isTv = d.summary.mediaType === "tv";
   const settings = useApp((s) => s.settings);
@@ -306,7 +308,7 @@ function DownloadPanel({ data }: { data: DetailsResponse }) {
         Les pistes réelles sont vérifiées après téléchargement, depuis l'onglet Fichiers. Ne téléchargez que des contenus que vous avez le droit d'obtenir.
       </Callout>
       <FilterBar f={f} setF={setF} />
-      {isTv ? <SeriesDownload data={data} filters={f} /> : <MovieDownload data={data} filters={f} />}
+      {isTv ? <SeriesDownload data={data} filters={f} target={target} /> : <MovieDownload data={data} filters={f} />}
       {settings && settings.network.perDownloadLimit > 0 && (
         <div className="hint">Limite par téléchargement : {settings.network.perDownloadLimit} Kio/s (modifiable dans Paramètres › Réseau).</div>
       )}
@@ -383,9 +385,8 @@ function MovieDownload({ data, filters }: { data: DetailsResponse; filters: Filt
 
 type Sel = Record<number, Set<number>>;
 
-function SeriesDownload({ data, filters }: { data: DetailsResponse; filters: Filters }) {
+function SeriesDownload({ data, filters, target }: { data: DetailsResponse; filters: Filters; target: DetailTarget }) {
   const d = data.details;
-  const target = useApp((s) => s.detail);
   const seasons = d.seasons.filter((s) => s.episodeCount > 0);
   const [season, setSeason] = useState<number>(target?.season ?? seasons.find((s) => !s.isSpecial)?.seasonNumber ?? 1);
   const [sel, setSel] = useState<Sel>(() => (target?.season != null && target.episode != null ? { [target.season]: new Set([target.episode]) } : {}));

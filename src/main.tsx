@@ -7,9 +7,12 @@ import "./styles/base.css";
 import "./styles/components.css";
 import "./styles/layout.css";
 import App from "./App";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary label="app">
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 );

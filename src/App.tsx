@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from "react";
 import { CommandPalette, DynamicBackground, Sidebar, Titlebar } from "./components/Shell";
 import { ConfirmHost, ease, Logo, Toaster } from "./components/ui";
 import { DetailSheet } from "./components/DetailSheet";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Onboarding } from "./components/Onboarding";
 import { useEvent } from "./lib/hooks";
 import { applyTheme } from "./lib/theme";
@@ -120,7 +121,7 @@ export default function App() {
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.28, ease }}
             >
-              {renderRoute(route.name, route.params)}
+              <ErrorBoundary key={route.name} label={route.name}>{renderRoute(route.name, route.params)}</ErrorBoundary>
             </motion.div>
           </AnimatePresence>
         </main>
