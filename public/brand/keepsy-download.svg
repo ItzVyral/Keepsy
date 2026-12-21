@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Téléchargement">
+  <!-- Download: the chevron turns downward and the bands fall into the bookmark, one after another. -->
+  <defs>
+    <clipPath id="above"><rect x="0" y="0" width="512" height="300"/></clipPath>
+  </defs>
+  <style>
+    .band { animation: fall 1.8s cubic-bezier(.55,0,.4,1) infinite; }
+    .b2 { animation-delay: .2s } .b3 { animation-delay: .4s }
+    @keyframes fall { 0% { transform: translateY(-70px); opacity: 0 } 25% { opacity: 1 } 70% { transform: translateY(70px); opacity: 1 } 100% { transform: translateY(110px); opacity: 0 } }
+    .fill { animation: fill 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100% }
+    @keyframes fill { 0%, 30% { transform: scaleY(.15) } 80%, 100% { transform: scaleY(1) } }
+    @media (prefers-reduced-motion: reduce) { .band, .fill { animation: none } }
+  </style>
+  <g clip-path="url(#above)" fill="none" stroke-width="26" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="8">
+    <polyline class="band b1" points="186,96 256,166 326,96" stroke="#F0573B"/>
+    <polyline class="band b2" points="186,96 256,166 326,96" stroke="#F6B53C"/>
+    <polyline class="band b3" points="186,96 256,166 326,96" stroke="#25A18E"/>
+  </g>
+  <!-- the bookmark, lying as a tray -->
+  <path d="M156 300H356V416L256 386L156 416Z" fill="#F3ECDD"/>
+  <path class="fill" d="M196 322h120v58l-60-18-60 18z" fill="#F0573B" opacity=".9"/>
+</svg>

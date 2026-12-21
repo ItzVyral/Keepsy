@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Chargement">
+  <!-- Loader: the chevron becomes a "fast-forward" — bands light up in cascade. -->
+  <style>
+    .band { animation: wave 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .b2 { animation-delay: .15s } .b3 { animation-delay: .3s }
+    @keyframes wave { 0%, 100% { opacity: .25; transform: translateX(-10px) } 40% { opacity: 1; transform: translateX(10px) } }
+    @media (prefers-reduced-motion: reduce) { .band { animation-duration: 3s } }
+  </style>
+  <g fill="none" stroke-width="34" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="8" transform="translate(-70 0)">
+    <polyline class="band b1" points="230,146 340,256 230,366" stroke="#F0573B"/>
+    <polyline class="band b2" points="300,146 410,256 300,366" stroke="#F6B53C"/>
+    <polyline class="band b3" points="370,146 480,256 370,366" stroke="#25A18E"/>
+  </g>
+</svg>

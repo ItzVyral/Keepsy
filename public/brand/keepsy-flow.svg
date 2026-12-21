@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" role="img" aria-label="Flux Keepsy">
+  <!-- Flow: the bands become a ribbon road that carries media from the web into the Keepsy bookmark. -->
+  <style>
+    .road { stroke-dasharray: 96 12; animation: run 1.4s linear infinite }
+    @keyframes run { to { stroke-dashoffset: -108 } }
+    .glow { animation: breathe 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center }
+    @keyframes breathe { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.04) } }
+    @media (prefers-reduced-motion: reduce) { .road, .glow { animation: none } }
+  </style>
+  <!-- source: an angular film frame -->
+  <g fill="#F3ECDD" opacity=".92">
+    <path d="M36 214H136V310H36Z M52 230V294H120V230Z" fill-rule="evenodd"/>
+    <path d="M44 198h12v10h-12z M70 198h12v10h-12z M96 198h12v10h-12z M122 198h12v10h-12z M44 316h12v10h-12z M70 316h12v10h-12z M96 316h12v10h-12z M122 316h12v10h-12z"/>
+  </g>
+  <g fill="none" stroke-width="22" stroke-linecap="butt">
+    <path class="road" d="M150 236 C 300 236, 300 96, 470 96" stroke="#F0573B"/>
+    <path class="road" d="M150 268 C 330 268, 330 128, 470 128" stroke="#F6B53C" style="animation-delay:-.2s"/>
+    <path class="road" d="M150 300 C 360 300, 360 160, 470 160" stroke="#25A18E" style="animation-delay:-.4s"/>
+  </g>
+  <!-- destination: the Keepsy bookmark -->
+  <path class="glow" d="M486 56H630V312L558 262L486 312Z" fill="#F3ECDD"/>
+  <g fill="none" stroke-width="12" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="8" transform="translate(536 120) scale(.32)">
+    <polyline points="40,0 160,120 40,240" stroke="#F0573B" stroke-width="34"/>
+  </g>
+  <text x="510" y="344" font-family="'Manrope Variable', Manrope, Inter, system-ui, sans-serif" font-weight="800" font-size="24" fill="#F3ECDD" font-style="italic">keepsy</text>
+</svg>

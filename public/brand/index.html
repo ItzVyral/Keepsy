@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Keepsy — identité visuelle</title>
+<style>
+  :root { --cream:#F3ECDD; --coral:#F0573B; --amber:#F6B53C; --teal:#25A18E; }
+  * { box-sizing: border-box }
+  body { margin:0; min-height:100vh; color:var(--cream); font-family: Manrope, Inter, system-ui, sans-serif;
+         background: radial-gradient(120% 90% at 10% 0%, #3b1916 0%, #130f13 55%, #0a080b 100%); }
+  main { max-width: 1180px; margin: 0 auto; padding: 56px 32px 80px }
+  h1 { font-size: 40px; letter-spacing: -1px; margin: 0 0 6px }
+  p.lead { opacity:.7; margin: 0 0 36px; max-width: 70ch; line-height:1.55 }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px }
+  figure { margin:0; background: rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.07); border-radius: 22px; padding: 22px }
+  figure img { width:100%; height: 220px; object-fit: contain; display:block }
+  figcaption { margin-top: 14px; font-size: 14px }
+  figcaption b { display:block; font-size: 15px; margin-bottom: 4px }
+  figcaption span { opacity:.6 }
+  .wide { grid-column: span 2 }
+  .swatches { display:flex; gap:12px; margin: 8px 0 36px }
+  .sw { display:flex; align-items:center; gap:10px; padding:8px 14px 8px 8px; border-radius: 999px; background: rgba(255,255,255,.05); font-size: 13px }
+  .sw i { width:26px; height:26px; border-radius: 50%; display:block }
+  @media (max-width: 760px) { .wide { grid-column: auto } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Keepsy</h1>
+  <p class="lead">Le marque-page crème représente « keep » : garder sa collection. Le chevron à trois bandes forme les bras du K. Les bandes se détournent : elles peuvent devenir une flèche de téléchargement, une jauge, un flux, un ruban ou un loader. Chaque animation respecte <code>prefers-reduced-motion</code>.</p>
+  <div class="swatches">
+    <div class="sw"><i style="background:var(--cream)"></i>Crème #F3ECDD</div>
+    <div class="sw"><i style="background:var(--coral)"></i>Corail #F0573B</div>
+    <div class="sw"><i style="background:var(--amber)"></i>Ambre #F6B53C</div>
+    <div class="sw"><i style="background:var(--teal)"></i>Sarcelle #25A18E</div>
+  </div>
+  <div class="grid">
+    <figure><img src="keepsy-mark.svg" alt=""><figcaption><b>Logo</b><span>Marque-page + chevron trois bandes</span></figcaption></figure>
+    <figure><img src="keepsy-mark-animated.svg" alt=""><figcaption><b>Logo animé</b><span>Intro : le marque-page tombe, les bandes se tracent</span></figcaption></figure>
+    <figure><img src="keepsy-app-icon.svg" alt=""><figcaption><b>Icône d'application</b><span>Utilisée pour l'exe et l'installateur</span></figcaption></figure>
+    <figure class="wide"><img src="keepsy-wordmark.svg" alt=""><figcaption><b>Logotype</b><span>Logo + « keepsy » en Manrope ExtraBold</span></figcaption></figure>
+    <figure><img src="keepsy-loader.svg" alt=""><figcaption><b>Loader</b><span>Le chevron devient « avance rapide »</span></figcaption></figure>
+    <figure><img src="keepsy-download.svg" alt=""><figcaption><b>Téléchargement</b><span>Les bandes tombent dans le marque-page</span></figcaption></figure>
+    <figure class="wide"><img src="keepsy-progress.svg" alt=""><figcaption><b>Progression</b><span>Les bandes deviennent des jauges</span></figcaption></figure>
+    <figure class="wide"><img src="keepsy-flow.svg" alt=""><figcaption><b>Flux</b><span>Les bandes portent les médias jusqu'à Keepsy</span></figcaption></figure>
+    <figure><img src="keepsy-library.svg" alt=""><figcaption><b>Bibliothèque</b><span>Les bandes deviennent le ruban de la collection</span></figcaption></figure>
+  </div>
+</main>
+</body>
+</html>

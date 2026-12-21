@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-label="Progression">
+  <!-- Progress: the chevron bands become three gauges (vidéo, audio, sous-titres) that fill up. -->
+  <style>
+    .num { font: 800 132px/1 'Manrope Variable', Manrope, 'Inter', system-ui, sans-serif; fill: #F3ECDD; letter-spacing: -6px }
+    .bar { transform-box: fill-box; transform-origin: 0 50%; animation: grow 3.2s cubic-bezier(.65,0,.35,1) infinite }
+    .b2 { animation-delay: .15s } .b3 { animation-delay: .3s }
+    @keyframes grow { 0% { transform: scaleX(.04) } 60%, 90% { transform: scaleX(1) } 100% { transform: scaleX(.04) } }
+    @media (prefers-reduced-motion: reduce) { .bar { animation: none } }
+  </style>
+  <text class="num" x="24" y="200">72%</text>
+  <g transform="translate(450 70) skewX(-24)">
+    <!-- tracks -->
+    <g fill="#F3ECDD" opacity=".08">
+      <rect x="0" y="0" width="260" height="30" rx="2"/>
+      <rect x="22" y="56" width="238" height="30" rx="2"/>
+      <rect x="44" y="112" width="216" height="30" rx="2"/>
+    </g>
+    <rect class="bar b1" x="0" y="0" width="200" height="30" rx="2" fill="#F0573B"/>
+    <rect class="bar b2" x="22" y="56" width="160" height="30" rx="2" fill="#F6B53C"/>
+    <rect class="bar b3" x="44" y="112" width="110" height="30" rx="2" fill="#25A18E"/>
+  </g>
+</svg>

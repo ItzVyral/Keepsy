@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Keepsy">
+  <defs>
+    <radialGradient id="bg" cx="0.2" cy="0" r="1.2">
+      <stop offset="0" stop-color="#3a1a17"/>
+      <stop offset="0.6" stop-color="#151014"/>
+      <stop offset="1" stop-color="#0b090c"/>
+    </radialGradient>
+  </defs>
+  <rect x="8" y="8" width="496" height="496" rx="84" fill="url(#bg)"/>
+  <rect x="8.5" y="8.5" width="495" height="495" rx="83.5" fill="none" stroke="#fff" stroke-opacity=".07"/>
+  <g transform="translate(46 46) scale(.82) translate(-14 0)">
+    <path d="M76 104H172V408L124 374L76 408Z" fill="#F3ECDD"/>
+    <g fill="none" stroke-width="30" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="8">
+      <polyline points="334,126 204,256 334,386" stroke="#F0573B"/>
+      <polyline points="392,126 262,256 392,386" stroke="#F6B53C"/>
+      <polyline points="450,126 320,256 450,386" stroke="#25A18E"/>
+    </g>
+  </g>
+</svg>
