@@ -53,3 +53,14 @@ mod tests {
         assert!(super::entry("tmdb.api_key").is_ok());
     }
 }
+
+#[cfg(test)]
+mod live {
+    /// Manual check against the real Windows vault: `cargo test vault_has_tmdb -- --ignored`
+    #[test]
+    #[ignore]
+    fn vault_has_tmdb() {
+        let v = super::get("tmdb.api_key").unwrap();
+        assert!(v.map(|s| s.len() >= 32).unwrap_or(false), "clé TMDB absente ou illisible");
+    }
+}

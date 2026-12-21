@@ -98,6 +98,8 @@ pub fn run() {
             integrations::integration_test,
             integrations::arr::arr_options,
             integrations::arr::arr_add,
+            integrations::local::extensions_local_status,
+            integrations::local::extension_setup,
             // downloads
             downloads::releases::releases_search,
             downloads::releases::indexers_list,

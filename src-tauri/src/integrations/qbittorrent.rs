@@ -82,7 +82,7 @@ impl QbitSession {
             password: cfg.password.clone().unwrap_or_default(),
             v5: false,
         };
-        session.login().await?;
+        // version() logs in on demand (403), and works directly when localhost auth is bypassed
         let v = session.version().await?;
         session.v5 = v.trim_start_matches('v').split('.').next().and_then(|m| m.parse::<u32>().ok()).unwrap_or(4) >= 5;
         Ok(session)

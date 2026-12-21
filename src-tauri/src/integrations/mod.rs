@@ -2,6 +2,7 @@
 //! Windows Credential Manager. The frontend only ever sees `has_secret` flags.
 
 pub mod arr;
+pub mod local;
 pub mod mediaserver;
 pub mod opensubtitles;
 pub mod prowlarr;

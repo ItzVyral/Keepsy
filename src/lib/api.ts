@@ -36,6 +36,8 @@ import type { CalendarItem } from "../bindings/CalendarItem";
 import type { Dashboard } from "../bindings/Dashboard";
 import type { DetailedStats } from "../bindings/DetailedStats";
 import type { Backdrop } from "../bindings/Backdrop";
+import type { LocalStatus } from "../bindings/LocalStatus";
+import type { SetupOutcome } from "../bindings/SetupOutcome";
 
 export class ApiError extends Error {
   code: string;
@@ -104,6 +106,8 @@ export const api = {
     test: (id: string) => call<TestResult>("integration_test", { id }),
     arrOptions: (id: string) => call<ArrOptions>("arr_options", { id }),
     arrAdd: (mediaType: string, tmdbId: number) => call<string>("arr_add", { mediaType, tmdbId }),
+    localStatus: () => call<LocalStatus[]>("extensions_local_status"),
+    setup: (id: string, install: boolean, allowRestart: boolean) => call<SetupOutcome>("extension_setup", { id, install, allowRestart }),
   },
 
   releases: {
@@ -173,4 +177,5 @@ export const EVENTS = {
   libraryChanged: "keepsy://library-changed",
   notify: "keepsy://notify",
   integrationStatus: "keepsy://integration-status",
+  extensionSetup: "keepsy://extension-setup",
 } as const;
