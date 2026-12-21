@@ -40,7 +40,7 @@ static SECRET_PATTERNS: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| 
         ),
         // headers & JSON fields
         (
-            Regex::new(r#"(?i)("?(?:x-api-key|api-key|authorization|password|token|apikey)"?\s*[:=]\s*"?)(?:Bearer\s+)?[^"\s,}]+"#).unwrap(),
+            Regex::new(r#"(?i)("?(?:x-api-key|api-key|authorization|password|token|apikey)"?\s*[:=]\s*"?)(?:Bearer\s+)?[^"\s,}&]+"#).unwrap(),
             "$1***",
         ),
         // bare long hex/base64-ish tokens (TMDB v4 tokens are JWTs)

@@ -245,7 +245,7 @@ impl Settings {
         }
         let a = &self.automations;
         for (name, t) in [("films", &a.movie_template), ("séries", &a.series_template)] {
-            if t.contains("..") || t.starts_with('/') || t.starts_with('\\') || t.contains(':') {
+            if t.contains("..") || t.starts_with('/') || t.starts_with('\\') || t.chars().nth(1) == Some(':') {
                 return Err(AppError::validation(format!("Le modèle de nommage des {name} ne doit pas contenir « .. », « : » ni commencer par un séparateur.")));
             }
             if !t.contains("{ext}") {
