@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Keepsy — piste Écrin">
+  <!-- Piste 2 « Écrin » : un coffre octogonal (garder) qui renferme une lecture (play).
+       Le cadran tourne d'un cran, comme une serrure qui s'ouvre. -->
+  <style>
+    .dial { transform-origin: 256px 256px; animation: turn 4s cubic-bezier(.7,0,.2,1) infinite }
+    @keyframes turn { 0%, 40% { transform: rotate(0) } 60%, 100% { transform: rotate(45deg) } }
+    @media (prefers-reduced-motion: reduce) { .dial { animation: none } }
+  </style>
+  <g class="dial">
+    <polygon points="186,72 326,72 440,186 440,326 326,440 186,440 72,326 72,186" fill="none" stroke="#F2EEE6" stroke-width="36" stroke-linejoin="miter"/>
+    <!-- 4 crans de serrure -->
+    <g fill="#F2EEE6">
+      <rect x="244" y="96" width="24" height="34"/>
+      <rect x="244" y="382" width="24" height="34"/>
+      <rect x="96" y="244" width="34" height="24"/>
+      <rect x="382" y="244" width="34" height="24"/>
+    </g>
+  </g>
+  <polygon points="212,176 340,256 212,336" fill="var(--k-accent, #E0785F)"/>
+</svg>

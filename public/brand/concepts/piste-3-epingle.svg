@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Keepsy — piste Épingle">
+  <!-- Piste 3 « Épingle » : une affiche punaisée au mur pour la garder sous les yeux.
+       La tête de l'épingle porte l'accent ; elle tombe et se plante (ajout aux favoris, à la bibliothèque). -->
+  <style>
+    .pin { animation: pin 3.4s cubic-bezier(.3,1.4,.5,1) infinite }
+    @keyframes pin { 0% { transform: translateY(-90px); opacity: 0 } 30%, 88% { transform: translateY(0); opacity: 1 } 100% { opacity: 0 } }
+    @media (prefers-reduced-motion: reduce) { .pin { animation: none } }
+  </style>
+  <!-- affiche (format 2:3), légèrement inclinée -->
+  <g transform="rotate(-6 256 290)">
+    <polygon points="146,132 366,132 366,462 146,462" fill="#F2EEE6"/>
+    <polygon points="170,300 342,300 342,438 170,438" fill="#0f0c0e" opacity=".14"/>
+  </g>
+  <!-- épingle -->
+  <g class="pin">
+    <polygon points="250,150 262,150 258,214 254,214" fill="#F2EEE6" opacity=".6"/>
+    <polygon points="216,70 296,70 312,104 296,138 216,138 200,104" fill="var(--k-accent, #E0785F)"/>
+  </g>
+</svg>
