@@ -309,3 +309,71 @@ mod tests {
         assert!(!matches_request(&ep, "movie", None, None));
     }
 }
+
+// ---------------------------------------------------------------- indexer catalogue (Prowlarr)
+
+static SCHEMA: std::sync::LazyLock<tokio::sync::Mutex<Option<(std::time::Instant, Vec<serde_json::Value>)>>> =
+    std::sync::LazyLock::new(|| tokio::sync::Mutex::new(None));
+
+async fn schema(p: &Prowlarr, refresh: bool) -> AppResult<Vec<serde_json::Value>> {
+    let mut guard = SCHEMA.lock().await;
+    if let Some((at, s)) = guard.as_ref() {
+        if !refresh && at.elapsed() < std::time::Duration::from_secs(3600) {
+            return Ok(s.clone());
+        }
+    }
+    let s = p.schema().await?;
+    *guard = Some((std::time::Instant::now(), s.clone()));
+    Ok(s)
+}
+
+async fn prowlarr(state: &AppState) -> AppResult<Prowlarr> {
+    let cfg = crate::integrations::config(&state.db, "prowlarr").await?;
+    Ok(Prowlarr::new(state.http().await, cfg))
+}
+
+/// All indexers Prowlarr can add, simplified for the UI.
+#[tauri::command]
+pub async fn indexers_catalog(state: State<'_, AppState>, refresh: Option<bool>) -> AppResult<Vec<prowlarr::IndexerDefinition>> {
+    let p = prowlarr(&state).await?;
+    let mut defs: Vec<_> = schema(&p, refresh.unwrap_or(false)).await?.iter().map(prowlarr::to_definition).collect();
+    defs.retain(|d| !d.key.is_empty() && !d.name.is_empty());
+    defs.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    Ok(defs)
+}
+
+/// Adds the chosen indexer to Prowlarr with the values entered by the user.
+#[tauri::command]
+pub async fn indexer_add(state: State<'_, AppState>, key: String, values: serde_json::Map<String, serde_json::Value>) -> AppResult<prowlarr::Indexer> {
+    if key.is_empty() || key.len() > 120 {
+        return Err(AppError::validation("Indexeur inconnu."));
+    }
+    for (k, v) in &values {
+        if k.len() > 80 || v.to_string().len() > 4096 {
+            return Err(AppError::validation("Valeur trop longue."));
+        }
+    }
+    let p = prowlarr(&state).await?;
+    let all = schema(&p, false).await?;
+    let def = all
+        .iter()
+        .find(|d| prowlarr::definition_key(d) == key)
+        .ok_or_else(|| AppError::not_found("Cet indexeur n'existe plus dans Prowlarr. Actualisez le catalogue."))?;
+    let body = prowlarr::build_indexer(def, &values, p.app_profile_id().await);
+    let added = p.add_indexer(&body).await?;
+    tracing::info!(indexer = %added.name, "indexer added to Prowlarr");
+    crate::database::log_activity(&state.db, "indexer", &format!("Indexeur ajouté : {}", added.name), None).await;
+    Ok(added)
+}
+
+#[tauri::command]
+pub async fn indexer_remove(state: State<'_, AppState>, id: i64) -> AppResult<()> {
+    prowlarr(&state).await?.delete_indexer(id).await?;
+    tracing::info!(indexer = id, "indexer removed from Prowlarr");
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn indexer_test(state: State<'_, AppState>, id: i64) -> AppResult<()> {
+    prowlarr(&state).await?.test_indexer(id).await
+}

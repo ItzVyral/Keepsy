@@ -19,6 +19,8 @@ import type { ArrOptions } from "../bindings/ArrOptions";
 import type { ReleaseSearchRequest } from "../bindings/ReleaseSearchRequest";
 import type { ReleaseSearchResponse } from "../bindings/ReleaseSearchResponse";
 import type { IndexersOverview } from "../bindings/IndexersOverview";
+import type { IndexerDefinition } from "../bindings/IndexerDefinition";
+import type { Indexer } from "../bindings/Indexer";
 import type { Download } from "../bindings/Download";
 import type { EnqueueInput } from "../bindings/EnqueueInput";
 import type { ClientStatus } from "../bindings/ClientStatus";
@@ -114,6 +116,10 @@ export const api = {
     search: (request: Partial<ReleaseSearchRequest>) => call<ReleaseSearchResponse>("releases_search", { request }),
     indexers: () => call<IndexersOverview>("indexers_list"),
     testIndexers: () => call<unknown>("indexers_test_all"),
+    catalog: (refresh?: boolean) => call<IndexerDefinition[]>("indexers_catalog", { refresh }),
+    addIndexer: (key: string, values: Record<string, unknown>) => call<Indexer>("indexer_add", { key, values }),
+    removeIndexer: (id: number) => call<void>("indexer_remove", { id }),
+    testIndexer: (id: number) => call<void>("indexer_test", { id }),
   },
 
   downloads: {
