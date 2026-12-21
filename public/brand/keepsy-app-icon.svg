@@ -1,13 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Keepsy">
+  <!-- App icon: the Écrin mark fills the tile, with thicker strokes so it stays legible at 16-32 px (taskbar). -->
   <defs>
-    <radialGradient id="bg" cx="0.2" cy="0" r="1.25">
+    <radialGradient id="bg" cx="0.25" cy="0.05" r="1.2">
       <stop offset="0" stop-color="#3b1916"/><stop offset="0.6" stop-color="#151013"/><stop offset="1" stop-color="#0a080a"/>
     </radialGradient>
   </defs>
-  <rect x="8" y="8" width="496" height="496" rx="56" fill="url(#bg)"/>
-  <rect x="8.5" y="8.5" width="495" height="495" rx="55.5" fill="none" stroke="#fff" stroke-opacity=".07"/>
-  <g transform="translate(76.8 76.8) scale(.7)">
-    <polygon points="186,72 326,72 440,186 440,326 326,440 186,440 72,326 72,186" fill="none" stroke="#F2EEE6" stroke-width="36" stroke-linejoin="miter"/><g fill="#F2EEE6"><rect x="244" y="96" width="24" height="34"/><rect x="244" y="382" width="24" height="34"/><rect x="96" y="244" width="34" height="24"/><rect x="382" y="244" width="34" height="24"/></g>
-    <polygon points="212,176 340,256 212,336" fill="#E0785F"/>
+  <rect x="0" y="0" width="512" height="512" rx="96" fill="url(#bg)"/>
+  <g transform="translate(256 256) scale(1.12) translate(-256 -256)">
+    <polygon points="186,72 326,72 440,186 440,326 326,440 186,440 72,326 72,186" fill="none" stroke="#F2EEE6" stroke-width="50" stroke-linejoin="miter"/>
+    <g fill="#F2EEE6">
+      <rect x="238" y="108" width="36" height="40"/>
+      <rect x="238" y="364" width="36" height="40"/>
+      <rect x="108" y="238" width="40" height="36"/>
+      <rect x="364" y="238" width="40" height="36"/>
+    </g>
+    <polygon points="206,170 346,256 206,342" fill="#E0785F"/>
   </g>
 </svg>

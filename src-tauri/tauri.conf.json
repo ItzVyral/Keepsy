@@ -43,7 +43,13 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "copyright": "© 2026 Keepsy",
     "windows": {
+      "wix": {
+        "language": "fr-FR",
+        "bannerPath": "installer/wix-banner.bmp",
+        "dialogImagePath": "installer/wix-dialog.bmp"
+      },
       "nsis": {
         "languages": ["French", "English"],
         "displayLanguageSelector": false,

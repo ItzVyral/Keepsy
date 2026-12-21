@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="493" height="312" viewBox="0 0 493 312">
+  <defs>
+    <radialGradient id="side" cx="0.2" cy="0" r="1.3"><stop offset="0" stop-color="#4a1d18"/><stop offset="0.55" stop-color="#1a1215"/><stop offset="1" stop-color="#0b090b"/></radialGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#E0785F" stop-opacity="0.34"/><stop offset="1" stop-color="#E0785F" stop-opacity="0"/></radialGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E0785F"/><stop offset="1" stop-color="#c2364b"/></linearGradient>
+    <clipPath id="sideClip"><rect width="164" height="312"/></clipPath>
+  </defs>
+  <rect width="493" height="312" fill="#F5F1EA"/>
+  <g opacity="0.06"><g transform="translate(330 150) scale(0.5)"><polygon points="186,72 326,72 440,186 440,326 326,440 186,440 72,326 72,186" fill="none" stroke="#1c1714" stroke-width="44" stroke-linejoin="miter"/><g fill="#1c1714"><rect x="240" y="100" width="32" height="38"/><rect x="240" y="374" width="32" height="38"/><rect x="100" y="240" width="38" height="32"/><rect x="374" y="240" width="38" height="32"/></g><polygon points="208,172 344,256 208,340" fill="#1c1714"/></g></g>
+  <g clip-path="url(#sideClip)">
+    <rect width="164" height="312" fill="url(#side)"/>
+    <ellipse cx="82" cy="112" rx="120" ry="100" fill="url(#glow)"/>
+    <g transform="translate(34 62) scale(0.1875)"><polygon points="186,72 326,72 440,186 440,326 326,440 186,440 72,326 72,186" fill="none" stroke="#F2EEE6" stroke-width="44" stroke-linejoin="miter"/><g fill="#F2EEE6"><rect x="240" y="100" width="32" height="38"/><rect x="240" y="374" width="32" height="38"/><rect x="100" y="240" width="38" height="32"/><rect x="374" y="240" width="38" height="32"/></g><polygon points="208,172 344,256 208,340" fill="#E0785F"/></g>
+    <text x="82" y="198" text-anchor="middle" font-family="Manrope" font-weight="800" font-size="27" letter-spacing="-0.6" fill="#F2EEE6" stroke="#F2EEE6" stroke-width="1.5" stroke-linejoin="round">keepsy</text>
+    <text x="82" y="221" text-anchor="middle" font-family="Manrope" font-weight="600" font-size="9" letter-spacing="2.4" fill="#F2EEE6" fill-opacity="0.5" stroke="#F2EEE6" stroke-opacity="0.5" stroke-width="0.45">MEDIA MANAGER</text>
+    <text x="16" y="298" font-family="Manrope" font-size="9" fill="#F2EEE6" fill-opacity="0.4" stroke="#F2EEE6" stroke-opacity="0.4" stroke-width="0.3">Version 0.1.0</text>
+  </g>
+  <rect x="164" y="0" width="3" height="312" fill="url(#edge)"/>
+</svg>
