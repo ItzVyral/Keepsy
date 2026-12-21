@@ -6,6 +6,9 @@ use ts_rs::TS;
 use super::Config;
 use crate::error::{http_status_message, AppError, AppResult};
 
+/// Adding or testing an indexer makes Prowlarr query the site itself: slow sites need time.
+const INDEXER_TEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
+
 pub struct Prowlarr {
     http: reqwest::Client,
     cfg: Config,
@@ -120,6 +123,7 @@ impl Prowlarr {
             .http
             .post(self.cfg.endpoint("/api/v1/indexer/testall")?)
             .header("X-Api-Key", key)
+            .timeout(INDEXER_TEST_TIMEOUT)
             .send()
             .await?;
         let r = Self::check(r).await?;
@@ -185,7 +189,14 @@ impl Prowlarr {
     /// Prowlarr validates (and tests) the indexer when saving; its messages are surfaced as-is.
     pub async fn add_indexer(&self, body: &serde_json::Value) -> AppResult<Indexer> {
         let key = self.cfg.require_secret()?;
-        let r = self.http.post(self.cfg.endpoint("/api/v1/indexer")?).header("X-Api-Key", key).json(body).send().await?;
+        let r = self
+            .http
+            .post(self.cfg.endpoint("/api/v1/indexer")?)
+            .header("X-Api-Key", key)
+            .json(body)
+            .timeout(INDEXER_TEST_TIMEOUT)
+            .send()
+            .await?;
         if !r.status().is_success() {
             let code = r.status().as_u16();
             let text = r.text().await.unwrap_or_default();
@@ -232,7 +243,14 @@ impl Prowlarr {
         let key = self.cfg.require_secret()?;
         let r = self.req(&format!("/api/v1/indexer/{id}"))?.send().await?;
         let body: serde_json::Value = Self::check(r).await?.json().await?;
-        let r = self.http.post(self.cfg.endpoint("/api/v1/indexer/test")?).header("X-Api-Key", key).json(&body).send().await?;
+        let r = self
+            .http
+            .post(self.cfg.endpoint("/api/v1/indexer/test")?)
+            .header("X-Api-Key", key)
+            .json(&body)
+            .timeout(INDEXER_TEST_TIMEOUT)
+            .send()
+            .await?;
         if r.status().is_success() {
             return Ok(());
         }
