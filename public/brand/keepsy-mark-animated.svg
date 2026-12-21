@@ -1,19 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Keepsy">
-  <!-- Intro: the bookmark drops in, then each band draws itself. Loops every 4s. -->
+  <!-- Intro : le cadran tourne d'un cran (la serrure s'ouvre), puis la lecture apparaît. -->
   <style>
-    .stem { transform-box: fill-box; transform-origin: 50% 0; animation: drop 4s cubic-bezier(.2,.9,.25,1.2) infinite; }
-    .band { stroke-dasharray: 368; stroke-dashoffset: 368; animation: draw 4s cubic-bezier(.65,0,.35,1) infinite; }
-    .b2 { animation-delay: .12s; } .b3 { animation-delay: .24s; }
-    @keyframes drop { 0% { transform: scaleY(0); opacity: 0 } 12% { opacity: 1 } 22%, 86% { transform: scaleY(1); opacity: 1 } 100% { transform: scaleY(1); opacity: 0 } }
-    @keyframes draw { 0%, 18% { stroke-dashoffset: 368 } 42%, 86% { stroke-dashoffset: 0; opacity: 1 } 100% { stroke-dashoffset: 0; opacity: 0 } }
-    @media (prefers-reduced-motion: reduce) { .stem, .band { animation: none; stroke-dashoffset: 0 } }
+    .dial { transform-origin: 256px 256px; animation: turn 4s cubic-bezier(.7,0,.2,1) infinite }
+    .play { transform-origin: 270px 256px; animation: reveal 4s cubic-bezier(.2,.9,.3,1.3) infinite }
+    @keyframes turn { 0%, 15% { transform: rotate(-45deg) } 40%, 100% { transform: rotate(0) } }
+    @keyframes reveal { 0%, 35% { transform: scale(0); opacity: 0 } 52%, 90% { transform: scale(1); opacity: 1 } 100% { transform: scale(1); opacity: 0 } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
   </style>
-  <g transform="translate(-14 0)">
-    <path class="stem" d="M76 104H172V408L124 374L76 408Z" fill="#F3ECDD"/>
-    <g fill="none" stroke-width="30" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="8">
-      <polyline class="band b1" points="334,126 204,256 334,386" stroke="#F0573B"/>
-      <polyline class="band b2" points="392,126 262,256 392,386" stroke="#F6B53C"/>
-      <polyline class="band b3" points="450,126 320,256 450,386" stroke="#25A18E"/>
-    </g>
-  </g>
+  <g class="dial"><polygon points="186,72 326,72 440,186 440,326 326,440 186,440 72,326 72,186" fill="none" stroke="#F2EEE6" stroke-width="36" stroke-linejoin="miter"/><g fill="#F2EEE6"><rect x="244" y="96" width="24" height="34"/><rect x="244" y="382" width="24" height="34"/><rect x="96" y="244" width="34" height="24"/><rect x="382" y="244" width="34" height="24"/></g></g>
+  <g class="play"><polygon points="212,176 340,256 212,336" fill="var(--k-accent, #E0785F)"/></g>
 </svg>

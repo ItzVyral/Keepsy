@@ -1,11 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Keepsy">
-  <!-- Keepsy mark: a cream bookmark (the "keep") + a three-band chevron (the arms of the K). -->
-  <g transform="translate(-14 0)">
-    <path d="M76 104H172V408L124 374L76 408Z" fill="#F3ECDD"/>
-    <g fill="none" stroke-width="30" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="8">
-      <polyline points="334,126 204,256 334,386" stroke="#F0573B"/>
-      <polyline points="392,126 262,256 392,386" stroke="#F6B53C"/>
-      <polyline points="450,126 320,256 450,386" stroke="#25A18E"/>
-    </g>
-  </g>
+  <!-- Keepsy « Écrin » : un coffre octogonal à crans de serrure qui renferme une lecture.
+       Seule couleur : l'accent dynamique (variable CSS k-accent), tiré de l'affiche en arrière-plan. -->
+  <polygon points="186,72 326,72 440,186 440,326 326,440 186,440 72,326 72,186" fill="none" stroke="#F2EEE6" stroke-width="36" stroke-linejoin="miter"/><g fill="#F2EEE6"><rect x="244" y="96" width="24" height="34"/><rect x="244" y="382" width="24" height="34"/><rect x="96" y="244" width="34" height="24"/><rect x="382" y="244" width="34" height="24"/></g>
+  <polygon points="212,176 340,256 212,336" fill="var(--k-accent, #E0785F)"/>
 </svg>
