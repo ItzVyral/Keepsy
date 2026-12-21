@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { cx, img } from "../lib/format";
 import { useApp } from "../stores/app";
@@ -155,11 +156,13 @@ export function Callout({ tone = "info", children }: { tone?: "info" | "warn" | 
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const go = useApp((s) => s.go);
-  const notConfigured = /n'est pas (configuré|activé)|Paramètres/i.test(message);
+  const noIndexer = /aucun indexeur/i.test(message);
+  const notConfigured = !noIndexer && /n'est pas (configuré|activé)|Paramètres/i.test(message);
   return (
-    <Empty title={notConfigured ? "Configuration nécessaire" : "Une erreur est survenue"}>
+    <Empty title={noIndexer ? "Aucun indexeur dans Prowlarr" : notConfigured ? "Configuration nécessaire" : "Une erreur est survenue"}>
       {message}
       <span style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: 14 }}>
+        {noIndexer && <Button variant="primary" onClick={() => openUrl("http://localhost:9696/indexers").catch(() => go("indexers"))}>Ouvrir Prowlarr</Button>}
         {notConfigured && <Button variant="primary" onClick={() => go("settings", { tab: "integrations" })}>Ouvrir les intégrations</Button>}
         {onRetry && <Button onClick={onRetry}>Réessayer</Button>}
       </span>

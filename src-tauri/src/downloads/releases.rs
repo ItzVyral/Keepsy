@@ -204,6 +204,16 @@ pub async fn releases_search(state: State<'_, AppState>, request: ReleaseSearchR
     if raw.is_empty() && !errors.is_empty() {
         return Err(AppError::integration(errors.remove(0)));
     }
+    if raw.is_empty() {
+        // Distinguish "nothing found" from "Prowlarr has nowhere to search".
+        if let Ok(ix) = p.indexers().await {
+            if !ix.iter().any(|i| i.enable) {
+                return Err(AppError::NotConfigured(
+                    "Prowlarr n'a aucun indexeur actif : il ne peut chercher nulle part. Ajoutez vos indexeurs dans Prowlarr (Indexers › Add Indexer), puis relancez la recherche.".into(),
+                ));
+            }
+        }
+    }
 
     let settings = state.settings().await;
     let names: Vec<String> = [s.title.as_str(), s.original_title.as_str()]
