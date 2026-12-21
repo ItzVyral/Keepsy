@@ -84,6 +84,9 @@ pub struct Download {
     /// JSON: release info declared by the name (languages, resolution...)
     pub attributes: String,
     pub post_processed: bool,
+    /// Seeders connected right now / seeders in the whole swarm (from the client).
+    pub seeds: i32,
+    pub swarm_seeds: i32,
     #[ts(type = "number")]
     pub created_at: i64,
     #[ts(type = "number | null")]
@@ -94,7 +97,7 @@ pub struct Download {
     pub updated_at: i64,
 }
 
-const COLUMNS: &str = "id, media_id, tmdb_id, media_type, title, poster_path, release_title, indexer, protocol, size, info_hash, client, status, progress, downloaded, speed, eta, priority, dl_limit, save_path, content_path, error, retries, season, episode, attributes, post_processed, created_at, started_at, completed_at, updated_at";
+const COLUMNS: &str = "id, media_id, tmdb_id, media_type, title, poster_path, release_title, indexer, protocol, size, info_hash, client, status, progress, downloaded, speed, eta, priority, dl_limit, save_path, content_path, error, retries, season, episode, attributes, post_processed, seeds, swarm_seeds, created_at, started_at, completed_at, updated_at";
 
 pub async fn get(pool: &SqlitePool, id: &str) -> AppResult<Download> {
     sqlx::query_as::<_, Download>(&format!("SELECT {COLUMNS} FROM downloads WHERE id = ?"))

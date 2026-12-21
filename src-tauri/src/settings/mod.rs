@@ -103,7 +103,8 @@ impl Default for NetworkSettings {
             global_upload_limit: 0,
             per_download_limit: 0,
             max_concurrent_downloads: 3,
-            max_connections: 200,
+            // qBittorrent's own default: Keepsy must never lower it
+            max_connections: 500,
             proxy_enabled: false,
             proxy_url: String::new(),
             request_timeout_secs: 20,
@@ -274,13 +275,18 @@ pub async fn load(pool: &SqlitePool) -> AppResult<Settings> {
         .bind(KEY)
         .fetch_optional(pool)
         .await?;
-    Ok(match row {
+    let mut s = match row {
         Some((json,)) => serde_json::from_str(&json).unwrap_or_else(|e| {
             tracing::warn!(error = %e, "settings unreadable, falling back to defaults");
             Settings::default()
         }),
         None => Settings::default(),
-    })
+    };
+    // 0.1.0 shipped 200 as default, which lowered qBittorrent's own limit (500).
+    if s.network.max_connections == 200 {
+        s.network.max_connections = 500;
+    }
+    Ok(s)
 }
 
 pub async fn save(pool: &SqlitePool, s: &Settings) -> AppResult<()> {

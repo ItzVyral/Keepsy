@@ -39,6 +39,8 @@ pub struct Torrent {
     pub completion_on: i64,
     pub num_seeds: i64,
     pub num_leechs: i64,
+    /// Seeders in the whole swarm (tracker/DHT), not only connected ones.
+    pub num_complete: i64,
 }
 
 impl Torrent {

@@ -8,4 +8,8 @@ dlLimit: number, savePath: string | null, contentPath: string | null, error: str
 /**
  * JSON: release info declared by the name (languages, resolution...)
  */
-attributes: string, postProcessed: boolean, createdAt: number, startedAt: number | null, completedAt: number | null, updatedAt: number, };
+attributes: string, postProcessed: boolean, 
+/**
+ * Seeders connected right now / seeders in the whole swarm (from the client).
+ */
+seeds: number, swarmSeeds: number, createdAt: number, startedAt: number | null, completedAt: number | null, updatedAt: number, };

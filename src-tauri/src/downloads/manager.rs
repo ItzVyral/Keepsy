@@ -217,7 +217,7 @@ async fn sync_row(app: &AppHandle, state: &AppState, d: &Download, t: &Torrent) 
     // first completion only (a later move inside qBittorrent must not notify again)
     let completed_now = status == "completed" && d.status != "completed" && d.completed_at.is_none();
     sqlx::query(
-        "UPDATE downloads SET status = ?, progress = ?, downloaded = ?, speed = ?, eta = ?, size = ?, info_hash = ?, save_path = ?, content_path = ?, priority = CASE WHEN ? > 0 THEN ? ELSE priority END, error = ?,
+        "UPDATE downloads SET status = ?, progress = ?, downloaded = ?, speed = ?, eta = ?, size = ?, info_hash = ?, save_path = ?, content_path = ?, seeds = ?, swarm_seeds = ?, priority = CASE WHEN ? > 0 THEN ? ELSE priority END, error = ?,
          completed_at = CASE WHEN ? THEN ? ELSE completed_at END, updated_at = CASE WHEN status != ? OR progress != ? THEN ? ELSE updated_at END
          WHERE id = ?",
     )
@@ -230,6 +230,8 @@ async fn sync_row(app: &AppHandle, state: &AppState, d: &Download, t: &Torrent) 
     .bind(t.hash.to_lowercase())
     .bind(&t.save_path)
     .bind(&t.content_path)
+    .bind(t.num_seeds)
+    .bind(t.num_complete.max(t.num_seeds))
     .bind(t.priority)
     .bind(t.priority as i32)
     .bind(error)

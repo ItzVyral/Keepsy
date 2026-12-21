@@ -121,6 +121,11 @@ export default function Downloads({ mode }: { mode: "active" | "queue" | "histor
                 <div className="tnum dl-hide-sm" style={{ fontSize: 12.5 }}>
                   <div>{d.status === "downloading" ? speed(d.speed) : "—"}</div>
                   <div className="muted">{d.status === "downloading" ? `reste ${duration(d.eta)}` : d.completedAt ? relTime(d.completedAt) : relTime(d.createdAt)}</div>
+                  {ACTIVE.includes(d.status) && d.swarmSeeds > 0 && (
+                    <div className={d.swarmSeeds < 5 ? undefined : "muted"} style={d.swarmSeeds < 5 ? { color: "var(--warn)" } : undefined} title="Sources connectées / sources disponibles dans l'essaim. Peu de sources = vitesse limitée par elles, pas par Keepsy ni par votre connexion.">
+                      {d.seeds}/{d.swarmSeeds} source{d.swarmSeeds > 1 ? "s" : ""}{d.swarmSeeds < 5 ? " · peu de sources" : ""}
+                    </div>
+                  )}
                 </div>
                 <div><Badge tone={tone(d.status)}>{STATUS_LABEL[d.status] ?? d.status}</Badge></div>
                 <div className="row gap-4">
