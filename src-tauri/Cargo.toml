@@ -1,0 +1,55 @@
+[package]
+name = "keepsy"
+version = "0.1.0"
+description = "Keepsy - Ultimate Media Manager"
+authors = ["Keepsy"]
+edition = "2021"
+rust-version = "1.80"
+
+[lib]
+name = "keepsy_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+futures = "0.3"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros", "derive"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "cookies", "rustls-tls", "gzip", "socks"] }
+keyring = { version = "3", features = ["windows-native"] }
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json", "registry"] }
+tracing-appender = "0.2"
+uuid = { version = "1", features = ["v4"] }
+url = "2"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+base64 = "0.22"
+sysinfo = { version = "0.33", default-features = false, features = ["disk"] }
+walkdir = "2"
+strsim = "0.11"
+regex = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+ts-rs = { version = "10", features = ["serde-json-impl", "no-serde-warnings"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+strip = true
+panic = "abort"
