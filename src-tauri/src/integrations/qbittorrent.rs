@@ -53,7 +53,8 @@ impl Torrent {
             "pausedDL" | "stoppedDL" => "paused",
             "queuedDL" => "queued_client",
             "stalledDL" => "stalled",
-            "metaDL" | "forcedMetaDL" | "checkingDL" | "allocating" | "checkingResumeData" | "moving" => "downloading",
+            "moving" => "moving",
+            "metaDL" | "forcedMetaDL" | "checkingDL" | "allocating" | "checkingResumeData" => "downloading",
             "downloading" | "forcedDL" => "downloading",
             "uploading" | "stalledUP" | "forcedUP" | "queuedUP" | "checkingUP" | "pausedUP" | "stoppedUP" => "completed",
             _ if self.progress >= 1.0 => "completed",
@@ -208,6 +209,11 @@ impl QbitSession {
 
     pub async fn delete(&self, hash: &str, delete_files: bool) -> AppResult<()> {
         self.hashes_op("delete", hash, &[("deleteFiles", delete_files.to_string())]).await
+    }
+
+    /// Moves the torrent's files to another folder; qBittorrent keeps seeding from there.
+    pub async fn set_location(&self, hash: &str, location: &str) -> AppResult<()> {
+        self.hashes_op("setLocation", hash, &[("location", location.to_string())]).await
     }
 
     pub async fn recheck(&self, hash: &str) -> AppResult<()> {

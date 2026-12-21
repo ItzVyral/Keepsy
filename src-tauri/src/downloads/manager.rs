@@ -53,7 +53,7 @@ pub async fn emit_update(app: &AppHandle) {
 
 async fn tick(app: &AppHandle, state: &AppState) -> AppResult<()> {
     let pending: (i64,) = sqlx::query_as(
-        "SELECT COUNT(*) FROM downloads WHERE status IN ('queued','sending','downloading','stalled','paused','queued_client','error') OR (status = 'completed' AND post_processed = 0)",
+        "SELECT COUNT(*) FROM downloads WHERE status IN ('queued','sending','downloading','stalled','paused','queued_client','moving','error') OR (status = 'completed' AND post_processed = 0)",
     )
     .fetch_one(&state.db)
     .await?;
@@ -163,10 +163,11 @@ async fn send(app: &AppHandle, state: &AppState, id: &str, settings: &crate::set
 
     let res = async {
         let q = qbittorrent::session(state).await?;
-        let save = if settings.storage.download_dir.trim().is_empty() {
-            q.default_save_path().await.unwrap_or_default()
-        } else {
-            settings.storage.download_dir.clone()
+        let library = if settings.downloads.direct_to_library { super::library_target(state, id).await } else { None };
+        let save = match library {
+            Some(dir) => dir.to_string_lossy().to_string(),
+            None if settings.storage.download_dir.trim().is_empty() => q.default_save_path().await.unwrap_or_default(),
+            None => settings.storage.download_dir.clone(),
         };
         q.ensure_category(&settings.downloads.category, &save).await;
         q.add(&url, &save, &settings.downloads.category, &tag_of(id), limit as i64 * 1024).await?;
@@ -213,7 +214,8 @@ async fn sync_row(app: &AppHandle, state: &AppState, d: &Download, t: &Torrent) 
     } else {
         None
     };
-    let completed_now = status == "completed" && d.status != "completed";
+    // first completion only (a later move inside qBittorrent must not notify again)
+    let completed_now = status == "completed" && d.status != "completed" && d.completed_at.is_none();
     sqlx::query(
         "UPDATE downloads SET status = ?, progress = ?, downloaded = ?, speed = ?, eta = ?, size = ?, info_hash = ?, save_path = ?, content_path = ?, priority = CASE WHEN ? > 0 THEN ? ELSE priority END, error = ?,
          completed_at = CASE WHEN ? THEN ? ELSE completed_at END, updated_at = CASE WHEN status != ? OR progress != ? THEN ? ELSE updated_at END

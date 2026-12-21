@@ -8,7 +8,7 @@ import { Badge, Button, Callout, Empty, ErrorState, Field, Menu, Modal, ModalHea
 import * as I from "../components/icons";
 import type { Download } from "../bindings/Download";
 
-const ACTIVE = ["sending", "downloading", "stalled", "paused", "queued_client"];
+const ACTIVE = ["sending", "downloading", "stalled", "paused", "queued_client", "moving"];
 const tone = (s: string) => (s === "completed" ? "ok" : s === "error" ? "err" : s === "downloading" ? "accent" : s === "stalled" || s === "paused" || s === "held" ? "warn" : undefined);
 
 export default function Downloads({ mode }: { mode: "active" | "queue" | "history" }) {
@@ -138,6 +138,9 @@ export default function Downloads({ mode }: { mode: "active" | "queue" | "histor
                             <button onClick={() => { close(); act(d, "up"); }}><I.IconChevronUp size={15} /> Monter la priorité</button>
                             <button onClick={() => { close(); act(d, "down"); }}><I.IconChevronDown size={15} /> Baisser la priorité</button>
                           </>
+                        )}
+                        {d.infoHash && (ACTIVE.includes(d.status) || d.status === "completed") && (
+                          <button onClick={() => { close(); act(d, "relocate"); }}><I.IconFolder size={15} /> Déplacer vers la bibliothèque</button>
                         )}
                         {ACTIVE.includes(d.status) && <button onClick={() => { close(); act(d, "recheck"); }}><I.IconRefresh size={15} /> Revérifier les données</button>}
                         <hr />

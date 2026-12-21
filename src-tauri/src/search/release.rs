@@ -177,6 +177,11 @@ pub fn languages(name: &str) -> Vec<String> {
     if has(name, "truefrench") || has(name, "vff") {
         add!("VFF");
     }
+    // VF2 = both French dubs (France + Québec)
+    if has(name, "vf2") {
+        add!("VFF");
+        add!("VFQ");
+    }
     if has(name, "vfq") || has(name, "french[ ._-]?canadian") {
         add!("VFQ");
     }
@@ -288,6 +293,14 @@ mod tests {
         let r = parse("Heat.1995.2160p.UHD.BluRay.REMUX.HDR.HEVC.TrueHD.Atmos");
         assert_eq!(r.source.as_deref(), Some("Remux"));
         assert_eq!(r.audio.as_deref(), Some("TRUEHD"));
+    }
+
+    #[test]
+    fn vf2_means_both_french_dubs() {
+        let l = parse("Spider-Man.2026.MULTi.VF2.2160p.WEB.H265").languages;
+        assert!(l.contains(&"MULTI".to_string()));
+        assert!(l.contains(&"VFF".to_string()));
+        assert!(l.contains(&"VFQ".to_string()));
     }
 
     #[test]

@@ -19,7 +19,31 @@ use crate::error::{AppError, AppResult};
 use crate::integrations::qbittorrent;
 use crate::state::AppState;
 
-pub const ACTIVE: &[&str] = &["sending", "downloading", "stalled", "paused", "queued_client"];
+pub const ACTIVE: &[&str] = &["sending", "downloading", "stalled", "paused", "queued_client", "moving"];
+
+/// Library folder for a download: `<Films|Séries|Animés>\<Titre (année)>`. None when not configured.
+pub async fn library_target(state: &AppState, download_id: &str) -> Option<std::path::PathBuf> {
+    let row: Option<(Option<String>, String, Option<i32>, Option<bool>)> = sqlx::query_as(
+        "SELECT d.media_type, d.title, m.year, m.is_anime FROM downloads d LEFT JOIN media m ON m.id = d.media_id WHERE d.id = ?",
+    )
+    .bind(download_id)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten();
+    let (media_type, title, year, is_anime) = row?;
+    let media_type = media_type?;
+    let s = state.settings().await;
+    let root = crate::automations::library_dir_for(&s, &media_type, is_anime.unwrap_or(false))?;
+    if !root.is_dir() {
+        return None;
+    }
+    let folder = match (media_type.as_str(), year) {
+        ("movie", Some(y)) => format!("{title} ({y})"),
+        _ => title,
+    };
+    crate::filesystem::safe_join(&root, &crate::filesystem::sanitize_component(&folder)).ok()
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS, sqlx::FromRow)]
 #[ts(export)]
@@ -82,7 +106,7 @@ pub async fn get(pool: &SqlitePool, id: &str) -> AppResult<Download> {
 
 pub async fn list(pool: &SqlitePool, filter: &str) -> AppResult<Vec<Download>> {
     let where_clause = match filter {
-        "active" => "status IN ('sending','downloading','stalled','paused','queued_client')",
+        "active" => "status IN ('sending','downloading','stalled','paused','queued_client','moving')",
         "queue" => "status IN ('queued','held')",
         "history" => "status IN ('completed','cancelled','error')",
         "current" => "status NOT IN ('cancelled') AND (status != 'completed' OR completed_at > strftime('%s','now') - 86400)",
@@ -290,6 +314,25 @@ pub async fn download_action(
                 .bind(&id)
                 .execute(&state.db)
                 .await?;
+        }
+        "relocate" => {
+            let target = library_target(&state, &id).await.ok_or_else(|| {
+                AppError::NotConfigured("Définissez le dossier de bibliothèque (Films, Séries ou Animés) dans Paramètres › Stockage.".into())
+            })?;
+            let target = target.to_string_lossy().to_string();
+            with_torrent(st, &id, |h| {
+                let target = target.clone();
+                async move { qbittorrent::session(st).await?.set_location(&h, &target).await }
+            })
+            .await?;
+            // re-run post-processing once qBittorrent reports the new location
+            sqlx::query("UPDATE downloads SET save_path = ?, post_processed = 0, updated_at = ? WHERE id = ?")
+                .bind(&target)
+                .bind(now())
+                .bind(&id)
+                .execute(&state.db)
+                .await?;
+            crate::database::log_activity(&state.db, "download", &format!("Déplacé vers la bibliothèque : {}", d.title), d.media_id).await;
         }
         "recheck" => {
             with_torrent(st, &id, |h| async move { qbittorrent::session(st).await?.recheck(&h).await }).await?;

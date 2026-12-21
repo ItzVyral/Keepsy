@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorMessage } from "../lib/api";
-import { bytes, cx, date, epCode, img, langName, relTime, runtime } from "../lib/format";
+import { bytes, cx, date, describeLanguages, epCode, img, langName, relTime, runtime } from "../lib/format";
 import { useAsync, useEvent } from "../lib/hooks";
 import { confirmDialog, toast, toastError, useApp, type DetailTarget } from "../stores/app";
 import { Badge, Button, Callout, Empty, ErrorState, Poster, PosterRow, Progress, SectionHead, Skeleton, Spinner, Tabs, ease } from "./ui";
@@ -269,8 +269,9 @@ function FilterBar({ f, setF }: { f: Filters; setF: (f: Filters) => void }) {
   );
 }
 
-function ReleaseRow({ r, onPick, busy }: { r: ReleaseView; onPick: () => void; busy?: boolean }) {
+function ReleaseRow({ r, onPick, busy, originalLanguage }: { r: ReleaseView; onPick: () => void; busy?: boolean; originalLanguage: string }) {
   const age = r.publishDate ? relTime(Date.parse(r.publishDate)) : null;
+  const langs = describeLanguages(r.info.languages, originalLanguage);
   return (
     <div className="release">
       <div className="col gap-6" style={{ minWidth: 0 }}>
@@ -287,6 +288,13 @@ function ReleaseRow({ r, onPick, busy }: { r: ReleaseView; onPick: () => void; b
           {r.info.episodes.length > 1 && <Badge tone="warn">Épisodes {r.info.episodes[0]}–{r.info.episodes[r.info.episodes.length - 1]}</Badge>}
           {!r.matchesRequest && <Badge tone="warn" title="Le nom ne correspond pas exactement à la demande">Approximatif</Badge>}
         </div>
+        {(langs.audio.length > 0 || langs.subs.length > 0) && (
+          <div style={{ fontSize: 12.5, color: "var(--text-2)" }} title="Déduit du nom de la source, non vérifié : les pistes réelles sont confirmées après téléchargement (onglet Fichiers › Analyser).">
+            {langs.audio.length > 0 && <>Audio annoncé : <b>{langs.audio.join(" + ")}</b></>}
+            {langs.subs.length > 0 && <>{langs.audio.length ? " · " : ""}Sous-titres : <b>{langs.subs.join(", ")}</b></>}
+            <span className="muted"> (non vérifié)</span>
+          </div>
+        )}
         <div className="muted" style={{ fontSize: 12 }}>
           {r.indexer} · {bytes(r.size)} · {r.seeders ?? "?"} seeders / {r.leechers ?? "?"} leechers{age ? ` · ${age}` : ""}{r.info.group ? ` · ${r.info.group}` : ""}
         </div>
@@ -419,7 +427,7 @@ function MovieDownload({ data, filters }: { data: DetailsResponse; filters: Filt
         <>
           <div className="muted" style={{ fontSize: 12.5 }}>{list.length} source(s) affichée(s) sur {res.length}</div>
           {list.length ? (
-            <div className="list">{list.slice(0, 80).map((r) => <ReleaseRow key={r.id} r={r} busy={busy === r.id} onPick={() => enqueue(r)} />)}</div>
+            <div className="list">{list.slice(0, 80).map((r) => <ReleaseRow key={r.id} r={r} busy={busy === r.id} onPick={() => enqueue(r)} originalLanguage={data.details.summary.originalLanguage} />)}</div>
           ) : (
             !loading && <Empty title="Aucune source ne correspond">Élargissez les filtres ou essayez une requête personnalisée (titre original, année…).</Empty>
           )}
@@ -587,7 +595,7 @@ function SeriesResults({ data, requests, filters }: { data: DetailsResponse; req
             </div>
             {st.error && <Callout tone="err">{st.error}</Callout>}
             {st.list && (list.length ? (
-              <div className="list">{list.slice(0, 8).map((x) => <ReleaseRow key={x.id} r={x} busy={busy === x.id} onPick={() => enqueue(x, r.season, r.episode)} />)}</div>
+              <div className="list">{list.slice(0, 8).map((x) => <ReleaseRow key={x.id} r={x} busy={busy === x.id} onPick={() => enqueue(x, r.season, r.episode)} originalLanguage={data.details.summary.originalLanguage} />)}</div>
             ) : <div className="card muted" style={{ padding: 12 }}>Aucune source correspondant aux filtres.</div>)}
           </div>
         );

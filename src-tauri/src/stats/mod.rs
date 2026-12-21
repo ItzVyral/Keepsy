@@ -82,7 +82,7 @@ pub async fn counters(state: &AppState) -> AppResult<Counters> {
         series: count(state, "SELECT COUNT(DISTINCT m.id) FROM media m JOIN media_files f ON f.media_id = m.id AND f.missing = 0 WHERE m.media_type = 'tv' AND m.is_anime = 0").await? as i32,
         episodes: count(state, "SELECT COUNT(*) FROM media_files f JOIN media m ON m.id = f.media_id WHERE f.missing = 0 AND m.media_type = 'tv' AND f.episode IS NOT NULL").await? as i32,
         anime: count(state, "SELECT COUNT(DISTINCT m.id) FROM media m JOIN media_files f ON f.media_id = m.id AND f.missing = 0 WHERE m.is_anime = 1").await? as i32,
-        active_downloads: count(state, "SELECT COUNT(*) FROM downloads WHERE status IN ('sending','downloading','stalled','paused','queued_client')").await? as i32,
+        active_downloads: count(state, "SELECT COUNT(*) FROM downloads WHERE status IN ('sending','downloading','stalled','paused','queued_client','moving')").await? as i32,
         queued_downloads: count(state, "SELECT COUNT(*) FROM downloads WHERE status IN ('queued','held')").await? as i32,
         completed_downloads: count(state, "SELECT COUNT(*) FROM downloads WHERE status = 'completed'").await? as i32,
         failed_downloads: count(state, "SELECT COUNT(*) FROM downloads WHERE status = 'error'").await? as i32,

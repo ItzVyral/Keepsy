@@ -122,6 +122,8 @@ pub struct DownloadSettings {
     pub max_retries: u32,
     pub preferred_languages: Vec<String>,
     pub preferred_resolutions: Vec<String>,
+    /// Save straight into the library folder (Films / Séries / Animés) instead of the download folder.
+    pub direct_to_library: bool,
 }
 
 impl Default for DownloadSettings {
@@ -134,6 +136,7 @@ impl Default for DownloadSettings {
             max_retries: 3,
             preferred_languages: vec!["VF".into(), "MULTI".into(), "VOSTFR".into()],
             preferred_resolutions: vec!["1080p".into(), "2160p".into()],
+            direct_to_library: true,
         }
     }
 }

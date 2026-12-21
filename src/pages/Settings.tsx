@@ -161,6 +161,9 @@ export default function SettingsPage({ tab: initial }: { tab?: string }) {
               <Row title="Sous-titres pour malentendants" desc="Autoriser les versions SDH lors de la récupération automatique.">
                 <Switch checked={s.subtitles.hearingImpaired} onChange={(v) => up("subtitles", { hearingImpaired: v })} />
               </Row>
+              <Row title="Télécharger directement dans la bibliothèque" desc={s.storage.moviesDir || s.storage.seriesDir || s.storage.animeDir ? "Les fichiers sont enregistrés dans Films, Séries ou Animés (un dossier par titre) au lieu du dossier de téléchargement." : "Définissez d'abord vos dossiers Films, Séries et Animés (onglet Stockage)."}>
+                <Switch checked={s.downloads.directToLibrary} onChange={(v) => up("downloads", { directToLibrary: v })} />
+              </Row>
               <Row title="Catégorie dans le client" desc="Les torrents de Keepsy sont rangés dans cette catégorie qBittorrent.">
                 <input className="input" style={{ width: 180 }} value={s.downloads.category} onChange={(e) => up("downloads", { category: e.target.value.replace(/[^\w-]/g, "").slice(0, 40) || "keepsy" })} />
               </Row>

@@ -14,7 +14,7 @@ use crate::filesystem;
 use crate::library::organizer;
 use crate::state::AppState;
 
-fn library_dir_for(s: &crate::settings::Settings, media_type: &str, is_anime: bool) -> Option<PathBuf> {
+pub fn library_dir_for(s: &crate::settings::Settings, media_type: &str, is_anime: bool) -> Option<PathBuf> {
     let d = if is_anime && !s.storage.anime_dir.is_empty() {
         &s.storage.anime_dir
     } else if media_type == "movie" {
@@ -71,7 +71,9 @@ async fn run(app: &AppHandle, state: &AppState, download_id: &str) -> AppResult<
     let media: crate::metadata::LocalMedia = sqlx::query_as("SELECT * FROM media WHERE id = ?").bind(media_id).fetch_one(&state.db).await?;
 
     let mut final_files: Vec<PathBuf> = Vec::new();
-    if a.move_completed {
+    let already_in_library = library_dir_for(&s, &media_type, media.is_anime)
+        .is_some_and(|dir| filesystem::is_within(&content, &[dir]));
+    if a.move_completed && !already_in_library {
         let dest_root = library_dir_for(&s, &media_type, media.is_anime)
             .ok_or_else(|| AppError::NotConfigured("Définissez les dossiers de bibliothèque dans Paramètres › Stockage pour ranger automatiquement.".into()))?;
         if a.remove_from_client {

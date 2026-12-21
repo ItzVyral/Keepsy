@@ -53,6 +53,7 @@ export const STATUS_LABEL: Record<string, string> = {
   stalled: "Bloqué",
   paused: "En pause",
   queued_client: "En attente (client)",
+  moving: "Déplacement…",
   completed: "Terminé",
   error: "Erreur",
   cancelled: "Annulé",
@@ -60,8 +61,42 @@ export const STATUS_LABEL: Record<string, string> = {
 
 export const LANG_NAMES: Record<string, string> = {
   fr: "Français", en: "Anglais", es: "Espagnol", de: "Allemand", it: "Italien", ja: "Japonais", ko: "Coréen", zh: "Chinois", pt: "Portugais",
+  ru: "Russe", hi: "Hindi", sv: "Suédois", da: "Danois", no: "Norvégien", nl: "Néerlandais", pl: "Polonais", tr: "Turc", th: "Thaï", cn: "Cantonais",
   fre: "Français", fra: "Français", eng: "Anglais", spa: "Espagnol", ger: "Allemand", deu: "Allemand", ita: "Italien", jpn: "Japonais", kor: "Coréen", und: "Indéterminée",
 };
 export const langName = (c: string) => LANG_NAMES[c.toLowerCase()] ?? c.toUpperCase();
+
+/**
+ * Turns the language tags declared in a release name into plain words.
+ * MULTI follows the French scene convention: French dub + original version.
+ * Everything here is *declared*, never verified until the file is analysed.
+ */
+export function describeLanguages(tags: string[], originalLanguage: string): { audio: string[]; subs: string[] } {
+  const vo = originalLanguage && originalLanguage !== "fr" ? langName(originalLanguage) : null;
+  const audio: string[] = [];
+  const subs: string[] = [];
+  const add = (list: string[], v: string | null) => v && !list.includes(v) && list.push(v);
+  const t = tags.map((x) => x.toUpperCase());
+  const frenchVariants = t.filter((x) => ["VFF", "VFQ", "VFI"].includes(x));
+  if (t.includes("VFF")) add(audio, "Français (France)");
+  if (t.includes("VFQ")) add(audio, "Français (Québec)");
+  if (t.includes("VFI")) add(audio, "Français (international)");
+  if (t.includes("VF") && !frenchVariants.length) add(audio, "Français");
+  if (t.includes("MULTI")) {
+    if (!frenchVariants.length && !t.includes("VF")) add(audio, "Français");
+    add(audio, vo ?? "Version originale");
+  }
+  if (t.includes("VO")) add(audio, vo ?? "Version originale");
+  if (t.includes("VOSTFR")) {
+    add(audio, vo ?? "Version originale");
+    add(subs, "Français");
+  }
+  if (t.includes("VOSTEN")) {
+    add(audio, vo ?? "Version originale");
+    add(subs, "Anglais");
+  }
+  for (const x of ["Japonais", "Italien", "Espagnol", "Allemand"]) if (tags.includes(x)) add(audio, x);
+  return { audio, subs };
+}
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");

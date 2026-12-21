@@ -277,7 +277,7 @@ async fn local_state(pool: &SqlitePool, media_type: &str, tmdb_id: i64) -> AppRe
         (0, 0, vec![])
     };
     let (active,): (i64,) = sqlx::query_as(
-        "SELECT COUNT(*) FROM downloads WHERE tmdb_id = ? AND media_type = ? AND status IN ('queued','sending','downloading','paused','stalled')",
+        "SELECT COUNT(*) FROM downloads WHERE tmdb_id = ? AND media_type = ? AND status IN ('queued','sending','downloading','paused','stalled','queued_client','moving')",
     )
     .bind(tmdb_id)
     .bind(media_type)
