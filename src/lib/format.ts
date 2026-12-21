@@ -68,7 +68,7 @@ export const langName = (c: string) => LANG_NAMES[c.toLowerCase()] ?? c.toUpperC
 
 /**
  * Turns the language tags declared in a release name into plain words.
- * MULTI follows the French scene convention: French dub + original version.
+ * MULTI only means "several audio tracks": French is listed only when the name says so.
  * Everything here is *declared*, never verified until the file is analysed.
  */
 export function describeLanguages(tags: string[], originalLanguage: string): { audio: string[]; subs: string[] } {
@@ -83,8 +83,11 @@ export function describeLanguages(tags: string[], originalLanguage: string): { a
   if (t.includes("VFI")) add(audio, "Français (international)");
   if (t.includes("VF") && !frenchVariants.length) add(audio, "Français");
   if (t.includes("MULTI")) {
-    if (!frenchVariants.length && !t.includes("VF")) add(audio, "Français");
+    // MULTI only says "several audio tracks". French is announced only when the name
+    // states it (VF, VFF, VFQ, VF2, FRENCH…): international groups use MULTI for e.g. JA + EN.
     add(audio, vo ?? "Version originale");
+    const frenchStated = frenchVariants.length > 0 || t.includes("VF");
+    if (!frenchStated) add(audio, "autres langues non précisées");
   }
   if (t.includes("VO")) add(audio, vo ?? "Version originale");
   if (t.includes("VOSTFR")) {
