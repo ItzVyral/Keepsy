@@ -26,7 +26,7 @@ export function DetailSheet() {
       {detail && (
         <>
           <motion.div className="sheet-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} />
-          <motion.aside className="sheet" initial={{ x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 60, opacity: 0 }} transition={{ duration: 0.34, ease }} key={`${detail.mediaType}-${detail.tmdbId}`}>
+          <motion.aside className="sheet" initial={{ y: 24, scale: 0.985, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} exit={{ y: 16, scale: 0.985, opacity: 0 }} transition={{ duration: 0.34, ease }} key={`${detail.mediaType}-${detail.tmdbId}`}>
             <SheetContent />
           </motion.aside>
         </>

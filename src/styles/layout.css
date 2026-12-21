@@ -488,10 +488,13 @@
 }
 .sheet {
   position: fixed;
-  top: 12px;
-  right: 12px;
-  bottom: 12px;
-  width: min(1060px, calc(100vw - 120px));
+  top: 24px;
+  bottom: 24px;
+  /* centred without `transform` (framer-motion owns transform for the entrance animation) */
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: min(1100px, calc(100vw - 64px));
   z-index: 81;
   border-radius: var(--r-xl);
   background: var(--surface-solid);
