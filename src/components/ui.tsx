@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cx, img } from "../lib/format";
 import { useApp } from "../stores/app";
 import { IconAlert, IconClose, IconHeart, IconInfo, IconStar, IconTickCircle } from "./icons";
@@ -267,35 +268,62 @@ export function Toaster() {
 
 export function Menu({ trigger, children, align = "right" }: { trigger: (open: () => void) => ReactNode; children: (close: () => void) => ReactNode; align?: "left" | "right" }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; left?: number; right?: number }>({});
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Rendered in a portal with fixed positioning: never clipped by a scrolling or overflow:hidden parent.
+  const place = () => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const below = window.innerHeight - r.bottom;
+    const vertical = below < 260 && r.top > below ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 };
+    const horizontal = align === "right" ? { right: window.innerWidth - r.right } : { left: r.left };
+    setPos({ ...vertical, ...horizontal });
+  };
+
   useEffect(() => {
     if (!open) return;
-    const h = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const inside = (t: EventTarget | null) => !!(t && (ref.current?.contains(t as Node) || menuRef.current?.contains(t as Node)));
+    const h = (e: MouseEvent) => !inside(e.target) && setOpen(false);
     const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const close = (e: Event) => !inside(e.target) && setOpen(false);
     window.addEventListener("mousedown", h);
     window.addEventListener("keydown", k);
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", close, true);
     return () => {
       window.removeEventListener("mousedown", h);
       window.removeEventListener("keydown", k);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", close, true);
     };
   }, [open]);
+
   return (
-    <div ref={ref} style={{ position: "relative", display: "inline-flex" }}>
-      {trigger(() => setOpen((o) => !o))}
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            className="menu"
-            style={{ top: "calc(100% + 6px)", [align]: 0 }}
-            initial={{ opacity: 0, y: -6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
-            transition={{ duration: 0.16, ease }}
-          >
-            {children(() => setOpen(false))}
-          </motion.div>
-        )}
-      </AnimatePresence>
+    <div ref={ref} style={{ display: "inline-flex" }}>
+      {trigger(() => {
+        place();
+        setOpen((o) => !o);
+      })}
+      {createPortal(
+        <AnimatePresence>
+          {open && (
+            <motion.div
+              ref={menuRef}
+              className="menu"
+              style={{ position: "fixed", zIndex: 400, ...pos }}
+              initial={{ opacity: 0, y: pos.bottom != null ? 6 : -6, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              transition={{ duration: 0.16, ease }}
+            >
+              {children(() => setOpen(false))}
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 }
